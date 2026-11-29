@@ -122,4 +122,3 @@ The proposal lists Team Pixel City:
 - Fariya Nika Oshru
 - Zishan Ahmed
 - Taheer Hossain Zidan
-- S M Tarikul Ahamad
