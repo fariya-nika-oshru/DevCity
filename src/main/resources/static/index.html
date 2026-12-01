@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DevCity - Neighborhood Developer World & Skill-Shaped Apartments</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏙️</text></svg>">
+</head>
+<body>
+
+  <div id="canvas-container">
+    <canvas id="world-canvas"></canvas>
+  </div>
+
+  <div class="scanlines"></div>
+
+  <!-- HUD Overlay -->
+  <div class="hud-overlay">
+    <div class="hud-top-bar hud-interactive">
+      <div class="hud-brand">
+        <span class="hud-brand-title">DEVCITY</span>
+        <span class="hud-brand-badge" id="hud-level-badge">HOUSE</span>
+      </div>
+
+      <div class="hud-stats-pill">
+        <span class="stat-chip" title="Cosmetic & Social Coins" onclick="openCommunityArena('shop')">🪙 <span id="hud-coins">250</span></span>
+        <span class="stat-chip" title="Mentor Reputation" onclick="openCommunityArena('mentor')">⭐ <span id="hud-rep">140</span> Rep</span>
+        <span class="stat-chip" title="Daily Green Streak" onclick="openStreakModal()">🔥 <span id="hud-streak">21</span>d</span>
+      </div>
+
+      <div class="hud-location">
+        <span class="pulse-dot"></span>
+        <span id="hud-location-text">DevCity Neighborhoods</span>
+      </div>
+
+      <div class="hud-actions">
+        <button class="hud-btn purple" id="btn-arena" onclick="openCommunityArena('duels')">⚔️ ARENA & HUB</button>
+        <button class="hud-btn green" id="btn-add-project" onclick="openAddProjectModal()">➕ ADD PROJECT</button>
+        <button class="hud-btn" id="btn-privacy-toggle" onclick="cycleMyPrivacy()">🔓 PUBLIC</button>
+        <button class="hud-btn gold" id="btn-recruiter">👻 RECRUITER / TOUR</button>
+        <button class="hud-btn" id="btn-my-apartment">🏠 MY HOME</button>
+        <button class="hud-btn" id="btn-audio-toggle">🔊</button>
+      </div>
+    </div>
+
+    <!-- 60-Second Guided Ghost Tour Banner -->
+    <div class="ghost-tour-banner" id="ghost-tour-banner">
+      <!-- Filled dynamically -->
+    </div>
+
+    <!-- Interactive Prompt -->
+    <div class="interaction-prompt-container" id="interaction-prompt">
+      <div class="prompt-badge" id="prompt-action-text">[E] Inspect</div>
+    </div>
+
+    <div class="hud-bottom-bar hud-interactive">
+      <div class="hud-controls-helper">
+        <div><span class="control-key">W A S D</span> Walk</div>
+        <div><span class="control-key">E</span> Enter / Inspect</div>
+        <div><span class="control-key">K</span> Knock for Mentor Help</div>
+        <div><span class="control-key">TAB</span> Recruiter 60s Tour</div>
+        <div><span class="control-key">ESC</span> Exit</div>
+      </div>
+
+      <div class="hud-chat-box">
+        <div class="chat-header">
+          <span>DEVCITY STREET NETWORK</span>
+          <span id="chat-online-count">🟢 6 CITIZENS</span>
+        </div>
+        <div class="chat-messages" id="chat-messages"></div>
+        <form class="chat-input-bar" id="chat-form">
+          <input type="text" id="chat-input" class="chat-input" placeholder="Message DevCity..." maxlength="80" autocomplete="off">
+          <button type="submit" class="chat-send-btn">POST</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic / Dossier Modal -->
+  <div class="modal-overlay" id="modal-dossier">
+    <div class="terminal-window">
+      <div class="terminal-titlebar">
+        <div class="terminal-title"><span>📟</span><span id="dossier-terminal-title">PROJECT DOSSIER</span></div>
+        <button class="terminal-close-btn" onclick="closeModal('modal-dossier')">✕</button>
+      </div>
+      <div class="terminal-body" id="dossier-content"></div>
+    </div>
+  </div>
+
+  <!-- Score Breakdown Modal -->
+  <div class="modal-overlay" id="modal-score">
+    <div class="terminal-window">
+      <div class="terminal-titlebar">
+        <div class="terminal-title"><span>📊</span><span>EXPLAINABLE SCORE & LEVEL BREAKDOWN</span></div>
+        <button class="terminal-close-btn" onclick="closeModal('modal-score')">✕</button>
+      </div>
+      <div class="terminal-body" id="score-content"></div>
+    </div>
+  </div>
+
+  <!-- Anti-Cheat Modal -->
+  <div class="modal-overlay" id="modal-anticheat">
+    <div class="terminal-window">
+      <div class="terminal-titlebar">
+        <div class="terminal-title"><span>🛡️</span><span>CHAIN-OF-RESPONSIBILITY ANTI-CHEAT AUDIT</span></div>
+        <button class="terminal-close-btn" onclick="closeModal('modal-anticheat')">✕</button>
+      </div>
+      <div class="terminal-body" id="anticheat-content"></div>
+    </div>
+  </div>
+
+  <!-- Memento Modal -->
+  <div class="modal-overlay" id="modal-memento">
+    <div class="terminal-window">
+      <div class="terminal-titlebar">
+        <div class="terminal-title"><span>💾</span><span>APARTMENT LAYOUT MEMENTO SNAPSHOTTER</span></div>
+        <button class="terminal-close-btn" onclick="closeModal('modal-memento')">✕</button>
+      </div>
+      <div class="terminal-body" id="memento-content"></div>
+    </div>
+  </div>
+
+  <!-- Community Arena, Duels, Bounties, Shop, Mentor Hub Modal -->
+  <div class="modal-overlay" id="modal-arena">
+    <div class="terminal-window">
+      <div class="terminal-titlebar">
+        <div class="terminal-title"><span>⚔️</span><span>DEVCITY COMMUNITY ARENA, BOUNTIES & SHOP</span></div>
+        <button class="terminal-close-btn" onclick="closeModal('modal-arena')">✕</button>
+      </div>
+      <div class="terminal-body" id="arena-content"></div>
+    </div>
+  </div>
+
+  <!-- Recruiter & Neighborhood Directory Drawer -->
+  <div class="recruiter-drawer" id="recruiter-drawer">
+    <div class="drawer-header">
+      <div style="font-family: var(--font-pixel); font-size: 11px; color: #38bdf8;">
+        👻 RECRUITER DIRECTORY & 60s GHOST TOURS
+      </div>
+      <button class="terminal-close-btn" id="btn-close-drawer">✕</button>
+    </div>
+    <div class="drawer-body" id="drawer-content"></div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/pixel-engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
