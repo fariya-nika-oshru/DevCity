@@ -1,0 +1,97 @@
+package com.devcity.controller;
+
+import com.devcity.service.EconomyAndCompetitionService;
+import com.devcity.service.MentorService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/community")
+@CrossOrigin(origins = "*")
+public class CommunityArenaController {
+    private final EconomyAndCompetitionService economyService;
+    private final MentorService mentorService;
+
+    public CommunityArenaController(EconomyAndCompetitionService economyService, MentorService mentorService) {
+        this.economyService = economyService;
+        this.mentorService = mentorService;
+    }
+
+    @GetMapping("/hub")
+    public ResponseEntity<Map<String, Object>> getCommunityHub() {
+        return ResponseEntity.ok(Map.of(
+                "cosmetics", economyService.getCosmeticShop(),
+                "duels", economyService.getDuels(),
+                "events", economyService.getCommunityEvents(),
+                "bounties", economyService.getBounties(),
+                "helpRequests", mentorService.getAllRequests()
+        ));
+    }
+
+    @PostMapping("/cosmetics/buy")
+    public ResponseEntity<Map<String, Object>> buyCosmetic(@RequestBody Map<String, String> req) {
+        return ResponseEntity.ok(economyService.buyCosmetic(
+                req.getOrDefault("developerId", "player"),
+                req.get("cosmeticId")
+        ));
+    }
+
+    @PostMapping("/duels/{duelId}/solve")
+    public ResponseEntity<Map<String, Object>> solveDuel(@PathVariable String duelId, @RequestBody Map<String, String> req) {
+        return ResponseEntity.ok(economyService.acceptAndResolveDuel(
+                duelId,
+                req.getOrDefault("playerId", "player"),
+                req.getOrDefault("solution", "")
+        ));
+    }
+
+    @PostMapping("/events/{eventId}/boost")
+    public ResponseEntity<Map<String, Object>> unlockEventPerk(@PathVariable String eventId, @RequestBody Map<String, String> req) {
+        return ResponseEntity.ok(economyService.unlockCommunityEventPerk(
+                eventId,
+                req.getOrDefault("developerId", "player"),
+                req.getOrDefault("perkName", "District Neon Banner & Live Test Runner")
+        ));
+    }
+
+    @PostMapping("/bounties")
+    public ResponseEntity<Map<String, Object>> postBounty(@RequestBody Map<String, Object> req) {
+        return ResponseEntity.ok(economyService.postBounty(
+                (String) req.getOrDefault("authorId", "player"),
+                (String) req.getOrDefault("title", "Need help debugging"),
+                (String) req.getOrDefault("description", "Details"),
+                (String) req.getOrDefault("domainTag", "Backend"),
+                ((Number) req.getOrDefault("rewardCoins", 25)).intValue()
+        ));
+    }
+
+    @PostMapping("/bounties/{bountyId}/solve")
+    public ResponseEntity<Map<String, Object>> solveBounty(@PathVariable String bountyId, @RequestBody Map<String, String> req) {
+        return ResponseEntity.ok(economyService.solveBounty(
+                bountyId,
+                req.getOrDefault("solverId", "player"),
+                req.getOrDefault("solution", "")
+        ));
+    }
+
+    @PostMapping("/mentor/knock")
+    public ResponseEntity<Map<String, Object>> knockOnDoor(@RequestBody Map<String, String> req) {
+        return ResponseEntity.ok(mentorService.knockOnNeighborDoor(
+                req.getOrDefault("menteeId", "player"),
+                req.getOrDefault("mentorId", "alice_ai"),
+                req.getOrDefault("topic", "Architecture Question"),
+                req.getOrDefault("question", "Could you review my approach?")
+        ));
+    }
+
+    @PostMapping("/mentor/{requestId}/answer")
+    public ResponseEntity<Map<String, Object>> answerKnock(@PathVariable String requestId, @RequestBody Map<String, String> req) {
+        return ResponseEntity.ok(mentorService.answerHelpRequest(
+                requestId,
+                req.getOrDefault("mentorId", "player"),
+                req.getOrDefault("reply", "")
+        ));
+    }
+}
