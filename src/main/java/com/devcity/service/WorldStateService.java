@@ -5,43 +5,18 @@ import com.devcity.domain.model.Developer;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 @Service
 public class WorldStateService {
     private final DeveloperHomeService developerHomeService;
-    private final Map<String, int[]> playerPositions = new ConcurrentHashMap<>();
-    private final List<Map<String, Object>> simulatedVisitors = new ArrayList<>();
     private final List<Map<String, String>> communityChat = new ArrayList<>();
 
     public WorldStateService(DeveloperHomeService developerHomeService) {
         this.developerHomeService = developerHomeService;
-        initializeSimulatedVisitors();
-        initializeCommunityChat();
-    }
-
-    private void initializeSimulatedVisitors() {
-        simulatedVisitors.add(createNpc("npc-1", "Recruiter_Sarah", "visiting", 28, 18, "avatar_pink", "Testing 60s Ghost Tours on Web & Security Streets!"));
-        simulatedVisitors.add(createNpc("npc-2", "CP_Challenger", "visiting", 44, 18, "avatar_yellow", "Anyone up for a 30-coin 1v1 DP duel on CP Street?"));
-        simulatedVisitors.add(createNpc("npc-3", "AI_Researcher_Kai", "visiting", 12, 18, "avatar_cyan", "AI Street hackathon team needs a frontend boost!"));
-    }
-
-    private Map<String, Object> createNpc(String id, String name, String state, int x, int y, String sprite, String speech) {
-        Map<String, Object> npc = new HashMap<>();
-        npc.put("id", id);
-        npc.put("name", name);
-        npc.put("state", state);
-        npc.put("x", x);
-        npc.put("y", y);
-        npc.put("sprite", sprite);
-        npc.put("speech", speech);
-        return npc;
-    }
-
-    private void initializeCommunityChat() {
-        addMessage("DevCity Mayor", "Welcome to DevCity! Explore AI Street, CP Street, Web Street, Security Alley & Systems Ave.");
-        addMessage("Fariya (Team Pixel City)", "Tip: Knock on any neighbor's door to ask for help — mentoring earns Reputation!");
-        addMessage("Mira Knox", "My Security Vault is Private, but recruiters can launch my 60s Ghost Tour at the door!");
+        addMessage("DevCity Guide", "Welcome! Click any neighborhood block in City View to zoom in, then enter any resident's apartment.");
+        addMessage("Dr. Maya Lin", "Check out my ML Lab in AI / ML — 4 projects across 2 shelves!");
+        addMessage("Lucas Vega", "Visit my Creative Design Room in UI/UX & Graphic Design to inspect posters & postcards.");
     }
 
     public synchronized void addMessage(String author, String text) {
@@ -50,62 +25,89 @@ public class WorldStateService {
         msg.put("text", text);
         msg.put("time", String.format("%tT", new Date()));
         communityChat.add(msg);
-        if (communityChat.size() > 50) {
-            communityChat.remove(0);
-        }
+        if (communityChat.size() > 50) communityChat.remove(0);
     }
 
     public List<Map<String, String>> getChatHistory() {
         return new ArrayList<>(communityChat);
     }
 
-    public void updatePlayerPosition(String playerId, int x, int y) {
-        playerPositions.put(playerId, new int[]{x, y});
-    }
+    public List<Map<String, Object>> getAllNeighborhoods() {
+        List<Developer> allDevs = developerHomeService.getAllDevelopers();
+        List<Map<String, Object>> list = new ArrayList<>();
 
-    public Map<String, Object> getWorldSnapshot() {
-        Map<String, Object> snapshot = new HashMap<>();
-        List<Map<String, Object>> developerBuildings = new ArrayList<>();
-
-        for (Developer dev : developerHomeService.getAllDevelopers()) {
-            Map<String, Object> b = new HashMap<>();
-            b.put("id", dev.getId());
-            b.put("name", dev.getDisplayName());
-            b.put("username", dev.getUsername());
-            b.put("role", dev.getPrimaryRole());
-            b.put("level", dev.getLevel().getTitle());
-            b.put("district", dev.getDistrict().name());
-            b.put("districtName", dev.getDistrict().getDisplayName());
-            b.put("privacy", dev.getPrivacy().name());
-            b.put("privacyLabel", dev.getPrivacy().getLabel());
-            b.put("x", dev.getX());
-            b.put("y", dev.getY());
-            b.put("address", dev.getHomeAddress());
-            b.put("score", dev.getScoreBreakdown() != null ? dev.getScoreBreakdown().getCompositeScore() : 75.0);
-            b.put("reputation", dev.getReputation());
-            b.put("coins", dev.getCoins());
-            b.put("streak", dev.getCurrentStreakDays());
-            b.put("avatar", dev.getAvatarSprite());
-            b.put("statusMessage", dev.getStatusMessage());
-            b.put("buildingSprite", "building_" + dev.getLevel().name().toLowerCase());
-            developerBuildings.add(b);
-        }
-
-        List<Map<String, Object>> districts = new ArrayList<>();
         for (CityDistrict d : CityDistrict.values()) {
-            Map<String, Object> dm = new HashMap<>();
+            List<Developer> residents = allDevs.stream()
+                    .filter(dev -> dev.getDistrict() == d)
+                    .collect(Collectors.toList());
+
+            Map<String, Object> dm = new LinkedHashMap<>();
             dm.put("id", d.name());
             dm.put("name", d.getDisplayName());
             dm.put("description", d.getThemeDescription());
+            dm.put("icon", d.getIcon());
             dm.put("color", String.format("#%06X", d.getAccentColor()));
-            dm.put("x", d.getAnchorX());
-            dm.put("y", d.getAnchorY());
-            districts.add(dm);
+            dm.put("blockCol", d.getBlockCol());
+            dm.put("blockRow", d.getBlockRow());
+            dm.put("residentCount", residents.size());
+            dm.put("residents", residents.stream().map(this::toBuildingSummary).collect(Collectors.toList()));
+            list.add(dm);
         }
+        return list;
+    }
 
-        snapshot.put("buildings", developerBuildings);
-        snapshot.put("districts", districts);
-        snapshot.put("visitors", simulatedVisitors);
+    public Map<String, Object> getNeighborhoodDetail(String districtId) {
+        CityDistrict district = CityDistrict.valueOf(districtId);
+        List<Developer> residents = developerHomeService.getAllDevelopers().stream()
+                .filter(dev -> dev.getDistrict() == district)
+                .collect(Collectors.toList());
+
+        Map<String, Object> dm = new LinkedHashMap<>();
+        dm.put("id", district.name());
+        dm.put("name", district.getDisplayName());
+        dm.put("description", district.getThemeDescription());
+        dm.put("icon", district.getIcon());
+        dm.put("color", String.format("#%06X", district.getAccentColor()));
+        dm.put("blockCol", district.getBlockCol());
+        dm.put("blockRow", district.getBlockRow());
+        dm.put("residentCount", residents.size());
+        dm.put("residents", residents.stream().map(this::toBuildingSummary).collect(Collectors.toList()));
+        return dm;
+    }
+
+    private Map<String, Object> toBuildingSummary(Developer dev) {
+        Map<String, Object> b = new LinkedHashMap<>();
+        b.put("id", dev.getId());
+        b.put("name", dev.getDisplayName());
+        b.put("username", dev.getUsername());
+        b.put("role", dev.getPrimaryRole());
+        b.put("bio", dev.getBio());
+        b.put("level", dev.getLevel().getTitle());
+        b.put("district", dev.getDistrict().name());
+        b.put("districtName", dev.getDistrict().getDisplayName());
+        b.put("privacy", dev.getPrivacy().name());
+        b.put("address", dev.getHomeAddress());
+        b.put("projectCount", dev.getProjects().size());
+        b.put("roomCount", developerHomeService.getHome(dev.getId()).getRooms().size());
+        b.put("rooms", developerHomeService.getHome(dev.getId()).getRooms().stream()
+                .map(r -> r.getRoomType().getIcon() + " " + r.getName())
+                .collect(Collectors.toList()));
+        b.put("score", dev.getScoreBreakdown() != null ? dev.getScoreBreakdown().getCompositeScore() : 75.0);
+        b.put("reputation", dev.getReputation());
+        b.put("coins", dev.getCoins());
+        b.put("streak", dev.getCurrentStreakDays());
+        b.put("x", dev.getX());
+        b.put("y", dev.getY());
+        b.put("statusMessage", dev.getStatusMessage());
+        return b;
+    }
+
+    public Map<String, Object> getWorldSnapshot() {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("neighborhoods", getAllNeighborhoods());
+        snapshot.put("residents", developerHomeService.getAllDevelopers().stream()
+                .map(this::toBuildingSummary)
+                .collect(Collectors.toList()));
         snapshot.put("chat", communityChat);
         return snapshot;
     }

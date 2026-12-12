@@ -30,13 +30,14 @@ public class WorldApiController {
         return ResponseEntity.ok(worldStateService.getWorldSnapshot());
     }
 
-    @PostMapping("/world/move")
-    public ResponseEntity<Map<String, Object>> movePlayer(@RequestBody Map<String, Object> req) {
-        String playerId = (String) req.getOrDefault("playerId", "player");
-        int x = ((Number) req.getOrDefault("x", 26)).intValue();
-        int y = ((Number) req.getOrDefault("y", 18)).intValue();
-        worldStateService.updatePlayerPosition(playerId, x, y);
-        return ResponseEntity.ok(Map.of("status", "success", "x", x, "y", y));
+    @GetMapping("/neighborhoods")
+    public ResponseEntity<List<Map<String, Object>>> getNeighborhoods() {
+        return ResponseEntity.ok(worldStateService.getAllNeighborhoods());
+    }
+
+    @GetMapping("/neighborhoods/{districtId}")
+    public ResponseEntity<Map<String, Object>> getNeighborhoodDetail(@PathVariable String districtId) {
+        return ResponseEntity.ok(worldStateService.getNeighborhoodDetail(districtId));
     }
 
     @PostMapping("/world/chat")
@@ -59,10 +60,35 @@ public class WorldApiController {
         return ResponseEntity.ok(dev);
     }
 
-    @PostMapping("/developers/{id}/privacy")
-    public ResponseEntity<Developer> updatePrivacy(@PathVariable String id, @RequestBody Map<String, String> req) {
-        ApartmentPrivacy privacy = ApartmentPrivacy.valueOf(req.getOrDefault("privacy", "PUBLIC"));
-        Developer updated = developerHomeService.updatePrivacy(id, privacy);
+    @GetMapping("/homes/{developerId}")
+    public ResponseEntity<Map<String, Object>> getDeveloperHome(@PathVariable String developerId) {
+        HomeComposite home = developerHomeService.getHome(developerId);
+        if (home == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(home.toVisualMetadata());
+    }
+
+    @PutMapping("/projects/{projectId}/description")
+    public ResponseEntity<ProjectDossier> updateProjectDescription(
+            @PathVariable String projectId,
+            @RequestBody Map<String, String> req) {
+        ProjectDossier updated = developerHomeService.updateProjectDescription(
+                projectId,
+                req.get("summary"),
+                req.get("ownerContribution")
+        );
+        if (updated == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(updated);
+    }
+
+    @PutMapping("/projects/{projectId}/notes")
+    public ResponseEntity<ProjectDossier> updateProjectNotes(
+            @PathVariable String projectId,
+            @RequestBody Map<String, String> req) {
+        ProjectDossier updated = developerHomeService.updateProjectNotes(
+                projectId,
+                req.get("ownerNotes"),
+                req.get("noteSlotType")
+        );
         if (updated == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(updated);
     }
@@ -73,31 +99,20 @@ public class WorldApiController {
         List<String> tools = Arrays.asList(req.getOrDefault("tools", "Java, Spring Boot").split(",\\s*"));
         ProjectDossier dossier = new ProjectDossierBuilder()
                 .id("proj-" + System.currentTimeMillis())
-                .title(req.getOrDefault("title", "New Portfolio Project"))
-                .summary(req.getOrDefault("summary", "Interactive developer project"))
-                .purpose(req.getOrDefault("purpose", "Solve real engineering challenges"))
-                .architectureNotes(req.getOrDefault("architectureNotes", "Modular OOP design"))
+                .title(req.getOrDefault("title", "New Project"))
+                .summary(req.getOrDefault("summary", "Platform generated project overview."))
+                .ownerContribution(req.getOrDefault("ownerContribution", "Built end-to-end architecture and implementation."))
                 .repositoryUrl(req.getOrDefault("repositoryUrl", "https://github.com"))
                 .demoUrl(req.getOrDefault("demoUrl", ""))
                 .demoVideoUrl(req.getOrDefault("demoVideoUrl", ""))
-                .prototypeUrl(req.getOrDefault("prototypeUrl", ""))
-                .guidelinesUrl(req.getOrDefault("guidelinesUrl", ""))
-                .sourceCodeSnippet(req.getOrDefault("sourceCodeSnippet", "// Source code preview"))
+                .ownerNotes(req.getOrDefault("ownerNotes", "Added to showcase work in DevCity."))
                 .tools(tools)
                 .category(category)
                 .metrics(15, 3, 88)
-                .featured(true)
                 .build();
         Developer updated = developerHomeService.addProjectToDeveloper(id, dossier);
         if (updated == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(updated);
-    }
-
-    @GetMapping("/homes/{developerId}")
-    public ResponseEntity<Map<String, Object>> getDeveloperHome(@PathVariable String developerId) {
-        HomeComposite home = developerHomeService.getHome(developerId);
-        if (home == null) return ResponseEntity.notFound().build();
-        return ResponseEntity.ok(home.toVisualMetadata());
     }
 
     @GetMapping("/homes/{developerId}/tour")
@@ -109,14 +124,12 @@ public class WorldApiController {
     public ResponseEntity<ScoreBreakdown> recalculateScore(@PathVariable String developerId) {
         Developer dev = developerHomeService.getDeveloper(developerId);
         if (dev == null) return ResponseEntity.notFound().build();
-        ScoreBreakdown score = developerHomeService.recalculateScore(dev);
-        return ResponseEntity.ok(score);
+        return ResponseEntity.ok(developerHomeService.recalculateScore(dev));
     }
 
     @PostMapping("/memento/{developerId}/save")
     public ResponseEntity<ApartmentMemento> saveLayout(@PathVariable String developerId, @RequestBody Map<String, int[]> positions) {
-        ApartmentMemento memento = developerHomeService.saveApartmentLayout(developerId, positions);
-        return ResponseEntity.ok(memento);
+        return ResponseEntity.ok(developerHomeService.saveApartmentLayout(developerId, positions));
     }
 
     @GetMapping("/memento/{developerId}/latest")
@@ -124,10 +137,5 @@ public class WorldApiController {
         ApartmentMemento memento = developerHomeService.getLatestApartmentLayout(developerId);
         if (memento == null) return ResponseEntity.noContent().build();
         return ResponseEntity.ok(memento);
-    }
-
-    @GetMapping("/notifications")
-    public ResponseEntity<List<String>> getNotifications() {
-        return ResponseEntity.ok(developerHomeService.getNotifications());
     }
 }
