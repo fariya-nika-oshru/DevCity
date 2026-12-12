@@ -10,6 +10,7 @@ import com.devcity.domain.factory.WorldEntityFactory;
 import com.devcity.domain.model.*;
 import com.devcity.domain.strategy.DeveloperScoringContext;
 import com.devcity.service.DeveloperHomeService;
+import com.devcity.service.ProfileOnboardingService;
 import com.devcity.service.WorldStateService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -111,5 +112,55 @@ public class DevCityAoopPatternsTest {
         ), logs);
         assertTrue(sb.getCompositeScore() > 30.0);
         assertEquals(DeveloperLevel.STUDIO, sb.getCalculatedLevel());
+    }
+
+    @Test
+    @DisplayName("Dynamic Skill-Shaped Rooms (2 to 7 Rooms) & Fariya CV+GitHub Showcase")
+    void testVariedRoomCountsAndFariyaShowcase() {
+        DeveloperHomeService homeService = new DeveloperHomeService();
+
+        HomeComposite fariyaHome = homeService.getHome("fariya_oshru");
+        assertNotNull(fariyaHome);
+        assertEquals(7, fariyaHome.getRooms().size(), "Fariya Nika Oshru must dynamically own 7 skill-shaped rooms (> 4)");
+
+        HomeComposite rohanHome = homeService.getHome("rohan_cp");
+        assertEquals(2, rohanHome.getRooms().size(), "Rohan Das owns 2 skill rooms (< 4)");
+
+        HomeComposite nadiaHome = homeService.getHome("nadia_backend");
+        assertEquals(5, nadiaHome.getRooms().size(), "Nadia Karim owns 5 skill rooms (> 4)");
+
+        ProjectDossier updated = homeService.updateFullProject("fariya-ml-1", Map.of(
+                "demoUrl", "https://homelander-ai.demo.dev",
+                "demoVideoUrl", "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "readmeDetails", "Customized README details for HomelanderAI."
+        ));
+        assertNotNull(updated);
+        assertEquals("https://homelander-ai.demo.dev", updated.getDemoUrl());
+        assertEquals("Customized README details for HomelanderAI.", updated.getReadmeDetails());
+    }
+
+    @Test
+    @DisplayName("Auto-Onboarding Service Categorizes CV Projects & Recommends Best Neighborhood")
+    void testCvAndGithubOnboardingRecommendation() {
+        DeveloperHomeService homeService = new DeveloperHomeService();
+        ProfileOnboardingService onboarding = new ProfileOnboardingService(homeService);
+
+        ProfileOnboardingService.OnboardingRequest req = new ProfileOnboardingService.OnboardingRequest();
+        req.displayName = "Test Researcher";
+        req.username = "test_researcher_cv";
+        req.skillsCsv = "Python, PyTorch, RAG, React, ESP32";
+        req.cvText = "RESEARCH & ACADEMIC PROJECTS\n"
+                + "Maternal RAG Hallucination Checker\n"
+                + "• Built claim verification for RAG healthcare outputs\n"
+                + "TECHNICAL PROJECTS\n"
+                + "Campus Portal Website\n"
+                + "• Idea: Interactive React web dashboard\n"
+                + "Smart Irrigation Node\n"
+                + "• ESP32 microcontroller sensor array\n";
+
+        ProfileOnboardingService.OnboardingResult result = onboarding.registerNewResident(req);
+        assertNotNull(result.developer);
+        assertEquals(CityDistrict.AI_ML, result.recommendedDistrict);
+        assertTrue(result.roomsCreated >= 3, "CV projects across AI/ML, Web, Hardware must auto-create >= 3 distinct rooms");
     }
 }
