@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DevCity — 3D Community City for Engineers & Computer Scientists</title>
+  <title>DevCity — Interactive Community City for Engineers & Computer Scientists</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏙️</text></svg>">
 </head>
@@ -17,7 +17,7 @@
   <div class="hud-overlay">
     <div class="hud-top-bar hud-interactive">
       <div class="hud-brand">
-        <span class="hud-brand-title">🏙️ DEVCITY 3D</span>
+        <span class="hud-brand-title">🏙️ DEVCITY</span>
         <span style="font-size:11px;color:#94a3b8;">CS & Engineering Community</span>
       </div>
 
@@ -29,7 +29,17 @@
       <div class="hud-actions">
         <button class="hud-btn" id="btn-back" style="display:none;" onclick="navigateBack()">← Back</button>
         <button class="hud-btn primary" onclick="goToCityView()">🏙️ City View</button>
-        <button class="hud-btn" onclick="engine.resetCamera(engine.cam.zoom)">🎯 Center Camera</button>
+        <button class="hud-btn" onclick="engine.resetCamera()">🎯 Fit Scene</button>
+        <button class="hud-btn" id="btn-toggle-inspector" onclick="toggleInspector()">📋 Hide Panel</button>
+
+        <!-- Auth & Account Controls -->
+        <div class="auth-cluster" id="auth-cluster">
+          <span class="auth-badge" id="auth-user-badge">👤 Explorer</span>
+          <button class="hud-btn green" id="btn-my-apt" style="display:none;" onclick="goToMyApartment()">🏠 My Apartment</button>
+          <button class="hud-btn gold" onclick="openRegisterModal()">✨ Register (CV + GitHub)</button>
+          <button class="hud-btn" id="btn-login" onclick="openLoginModal()">🔑 Login</button>
+          <button class="hud-btn danger" id="btn-logout" style="display:none;" onclick="logoutResident()">🚪 Logout</button>
+        </div>
       </div>
     </div>
 
@@ -46,9 +56,9 @@
 
     <div class="hud-bottom-bar hud-interactive">
       <div class="hud-controls-helper">
-        <span><strong>Drag</strong> Pan 3D Camera</span>
+        <span><strong>Drag</strong> Pan Camera</span>
         <span><strong>Scroll</strong> Zoom In/Out</span>
-        <span><strong>Click</strong> Neighborhood / Building / Room / Shelf Object</span>
+        <span><strong>Click</strong> Neighborhood / Building / Resident / Room Door / Box</span>
         <span><strong>ESC</strong> Go Back One Level</span>
       </div>
     </div>
@@ -57,15 +67,20 @@
   <!-- Hover Tooltip -->
   <div class="canvas-tooltip" id="canvas-tooltip"></div>
 
-  <!-- Interactive Modal (Project Box / Demo Box / Owner's Notes / Visual Work) -->
+  <!-- Interactive Detail Modal (Project Box / Demo Box / Owner's Notes / Visual Work / Profile / Auth) -->
   <div class="modal-overlay" id="modal-detail">
-    <div class="modal-box">
+    <div class="modal-box" id="modal-box">
       <div class="modal-header">
         <span id="modal-title">Inspector</span>
         <button class="close-btn" onclick="closeDetailModal()">✕</button>
       </div>
       <div class="modal-body" id="modal-body"></div>
     </div>
+  </div>
+
+  <!-- Center Popup Notification (Best-Suited Community Recommendation on Registration) -->
+  <div class="center-popup-overlay" id="center-welcome-popup">
+    <div class="center-popup-card" id="center-welcome-card"></div>
   </div>
 
   <div class="toast-container" id="toast-container"></div>

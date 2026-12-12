@@ -1,15 +1,9 @@
 /**
- * DevCity Realistic 3D & Pixel-Art Interior Engine
- *
- * 4 Interactive Views:
- * 1. CITY_VIEW: Dense 3D metropolis with river, bridges, moving traffic, parks, and all 13 neighborhoods.
- * 2. NEIGHBORHOOD_VIEW: Large detailed neighborhood block with realistic multi-story buildings, awnings,
- *    balconies, streetlights, trees, parked cars, and walking pixel pedestrians.
- * 3. APARTMENT_VIEW: Cozy pixel-art apartment living hallway with skyline windows, rugs, sofa,
- *    and labeled pixel-art DOORS with each room's name written on the door!
- * 4. ROOM_VIEW: Distinct pixel-art room vibe per field (ML Lab, Artistic Studio, Server & DB Room,
- *    Creative Design Room w/ Posters, Security Vault, etc.), animated busy resident working,
- *    labeled Exit Door, and 3-row Project Shelves with 3 clickable objects per row.
+ * DevCity HD-2D Pixel Scene Engine
+ * Uses the exact HD-2D pixel-art scene assets (City, Neighborhood, Apartment, ML Lab,
+ * Server Room, Design Studio) in a unified 1024x576 coordinate space, layered with live
+ * interactive hotspots, labeled apartment room doors, animated residents, 28-day streak
+ * grids, poster/postcard frames, and 3-row project shelf pedestals.
  */
 class IsometricCityEngine {
   constructor(canvas) {
@@ -22,8 +16,14 @@ class IsometricCityEngine {
     this.selectedApartment = null;
     this.selectedResident = null;
     this.selectedRoom = null;
+    this.activeShelfIndex = 0;
+    this.activeFloorIndex = 0;
 
-    this.cam = { x: -140, y: 0, zoom: 1.0, targetZoom: 1.0 };
+    // 1024x576 virtual scene dimensions centered at (0,0) -> (-512, -288)
+    this.sceneW = 1024;
+    this.sceneH = 576;
+
+    this.cam = { x: -190, y: 4, zoom: 0.9, targetZoom: 0.9 };
     this.isDragging = false;
     this.dragMoved = false;
     this.dragStart = { x: 0, y: 0 };
@@ -33,13 +33,29 @@ class IsometricCityEngine {
     this.hoveredHitbox = null;
     this.tick = 0;
 
-    // Ambient pedestrians & traffic for lively city/neighborhoods
-    this.pedestrians = Array.from({ length: 14 }, (_, i) => ({
-      pos: (i * 0.73) % 1,
-      speed: 0.0012 + (i % 4) * 0.0004,
-      lane: i % 4,
-      color: ['#38bdf8', '#ec4899', '#22c55e', '#fbbf24', '#a855f7'][i % 5]
+    // Animated strolling townsfolk & floating sparkles
+    this.townsfolk = Array.from({ length: 12 }, (_, i) => ({
+      pos: (i * 0.43) % 1,
+      speed: 0.0007 + (i % 3) * 0.0003,
+      lane: i % 3,
+      shirt: ['#38bdf8', '#ec4899', '#22c55e', '#fbbf24', '#a855f7'][i % 5]
     }));
+
+    // Preload HD-2D pixel-art scene assets
+    this.images = {};
+    this.assetSources = {
+      city: 'assets/city_view.jpg',
+      neighborhood: 'assets/neighborhood_view.jpg',
+      apartment: 'assets/apartment_view.jpg',
+      room_lab: 'assets/room_lab.jpg',
+      room_server: 'assets/room_server.jpg',
+      room_design: 'assets/room_design.jpg'
+    };
+    Object.entries(this.assetSources).forEach(([key, src]) => {
+      const img = new Image();
+      img.src = src;
+      this.images[key] = img;
+    });
 
     this.bindEvents();
     this.resize();
@@ -50,7 +66,8 @@ class IsometricCityEngine {
     this.canvas.width = window.innerWidth * dpr;
     this.canvas.height = window.innerHeight * dpr;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.ctx.imageSmoothingEnabled = false;
+    this.ctx.imageSmoothingEnabled = true;
+    this.ctx.imageSmoothingQuality = 'high';
   }
 
   bindEvents() {
@@ -85,7 +102,7 @@ class IsometricCityEngine {
     this.canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       const factor = e.deltaY < 0 ? 1.08 : 0.92;
-      this.cam.targetZoom = Math.max(0.55, Math.min(2.2, this.cam.targetZoom * factor));
+      this.cam.targetZoom = Math.max(0.55, Math.min(2.4, this.cam.targetZoom * factor));
     }, { passive: false });
 
     window.addEventListener('keydown', (e) => {
@@ -98,153 +115,33 @@ class IsometricCityEngine {
   start() {
     const loop = () => {
       this.tick++;
-      this.cam.zoom += (this.cam.targetZoom - this.cam.zoom) * 0.14;
-      this.pedestrians.forEach(p => { p.pos = (p.pos + p.speed) % 1; });
+      this.cam.zoom += (this.cam.targetZoom - this.cam.zoom) * 0.16;
+      this.townsfolk.forEach(p => { p.pos = (p.pos + p.speed) % 1; });
       this.render();
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
 
-  resetCamera(zoom = 1.0, offsetX = -140, offsetY = 0) {
-    this.cam.x = offsetX;
-    this.cam.y = offsetY;
-    this.cam.zoom = zoom;
-    this.cam.targetZoom = zoom;
+  // Fits the 1024x576 scene cleanly inside the visible area beside the side inspector
+  resetCamera() {
+    const inspector = document.getElementById('side-inspector');
+    const inspectorOpen = inspector && !inspector.classList.contains('collapsed') && window.innerWidth > 900;
+    const rightReserve = inspectorOpen ? 404 : 24;
+    const usableW = Math.max(360, window.innerWidth - rightReserve);
+    const usableH = Math.max(300, window.innerHeight - 138);
+
+    const fitZoom = Math.min((usableW * 0.95) / this.sceneW, (usableH * 0.94) / this.sceneH);
+    const clampedZoom = Math.max(0.58, Math.min(1.35, fitZoom));
+
+    this.cam.x = inspectorOpen ? -(rightReserve / 2) + 8 : 0;
+    this.cam.y = 6;
+    this.cam.zoom = clampedZoom;
+    this.cam.targetZoom = clampedZoom;
   }
 
-  iso(wx, wy, wz = 0, scale = 28) {
-    const cx = window.innerWidth / 2 + this.cam.x;
-    const cy = window.innerHeight / 2 + this.cam.y;
-    const z = this.cam.zoom;
-    return {
-      x: cx + (wx - wy) * scale * 0.866 * z,
-      y: cy + (wx + wy) * scale * 0.5 * z - wz * scale * z
-    };
-  }
-
-  drawIsoBox(x, y, z, w, d, h, topColor, leftColor, rightColor, strokeColor = null, scale = 24) {
-    const p001 = this.iso(x, y, z + h, scale);
-    const p101 = this.iso(x + w, y, z + h, scale);
-    const p111 = this.iso(x + w, y + d, z + h, scale);
-    const p011 = this.iso(x, y + d, z + h, scale);
-    const p100 = this.iso(x + w, y, z, scale);
-    const p110 = this.iso(x + w, y + d, z, scale);
-    const p010 = this.iso(x, y + d, z, scale);
-
-    const ctx = this.ctx;
-
-    ctx.beginPath();
-    ctx.moveTo(p011.x, p011.y); ctx.lineTo(p111.x, p111.y);
-    ctx.lineTo(p110.x, p110.y); ctx.lineTo(p010.x, p010.y);
-    ctx.closePath();
-    ctx.fillStyle = leftColor;
-    ctx.fill();
-    if (strokeColor) { ctx.strokeStyle = strokeColor; ctx.lineWidth = 1; ctx.stroke(); }
-
-    ctx.beginPath();
-    ctx.moveTo(p101.x, p101.y); ctx.lineTo(p111.x, p111.y);
-    ctx.lineTo(p110.x, p110.y); ctx.lineTo(p100.x, p100.y);
-    ctx.closePath();
-    ctx.fillStyle = rightColor;
-    ctx.fill();
-    if (strokeColor) { ctx.strokeStyle = strokeColor; ctx.lineWidth = 1; ctx.stroke(); }
-
-    ctx.beginPath();
-    ctx.moveTo(p001.x, p001.y); ctx.lineTo(p101.x, p101.y);
-    ctx.lineTo(p111.x, p111.y); ctx.lineTo(p011.x, p011.y);
-    ctx.closePath();
-    ctx.fillStyle = topColor;
-    ctx.fill();
-    if (strokeColor) { ctx.strokeStyle = strokeColor; ctx.lineWidth = 1.1; ctx.stroke(); }
-
-    return {
-      bounds: [p001, p101, p111, p011, p110, p010, p100],
-      faces: { p001, p101, p111, p011, p100, p110, p010 }
-    };
-  }
-
-  // Draw a realistic multi-tier architectural skyscraper/apartment (not just a plain box!)
-  drawRealisticBuilding(x, y, z, w, d, floors, accentHex, seed, scale, isHovered = false, isResident = true) {
-    const ctx = this.ctx;
-    const hBase = 0.55 + floors * 0.52;
-    const wallLight = isResident ? '#334155' : '#1e293b';
-    const wallDark = isResident ? '#1e293b' : '#0f172a';
-    const roofCol = isHovered ? '#fef08a' : (isResident ? '#475569' : '#334155');
-    const trimCol = isHovered ? '#ffffff' : (isResident ? accentHex : '#475569');
-
-    // Ground concrete plinth & sidewalk step
-    this.drawIsoBox(x - 0.08, y - 0.08, z, w + 0.16, d + 0.16, 0.14, '#64748b', '#475569', '#334155', null, scale);
-
-    // Main architectural body
-    const main = this.drawIsoBox(x, y, z + 0.14, w, d, hBase, roofCol, wallLight, wallDark, trimCol, scale);
-
-    // Rooftop parapet trim + stepped penthouse tier
-    this.drawIsoBox(x + 0.06, y + 0.06, z + 0.14 + hBase, w - 0.12, d - 0.12, 0.12, accentHex, this.shadeHex(accentHex, -30), this.shadeHex(accentHex, -50), null, scale);
-    const pentW = w * 0.58;
-    const pentD = d * 0.58;
-    const pentH = 0.45 + (seed % 2) * 0.25;
-    this.drawIsoBox(x + (w - pentW) / 2, y + (d - pentD) / 2, z + 0.26 + hBase, pentW, pentD, pentH,
-      '#475569', wallLight, wallDark, trimCol, scale);
-
-    // Rooftop details: AC unit, water tower, or spire antenna
-    if (seed % 2 === 0) {
-      // Glowing spire antenna
-      const antBase = this.iso(x + w / 2, y + d / 2, z + 0.26 + hBase + pentH, scale);
-      const antTip = this.iso(x + w / 2, y + d / 2, z + 0.95 + hBase + pentH, scale);
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(antBase.x, antBase.y); ctx.lineTo(antTip.x, antTip.y); ctx.stroke();
-      ctx.fillStyle = (this.tick % 40 < 20) ? '#ef4444' : accentHex;
-      ctx.beginPath(); ctx.arc(antTip.x, antTip.y, 3, 0, Math.PI * 2); ctx.fill();
-    } else {
-      // Rooftop HVAC / Skylight box
-      this.drawIsoBox(x + w * 0.22, y + d * 0.22, z + 0.26 + hBase + pentH, 0.35, 0.35, 0.22, '#94a3b8', '#64748b', '#475569', null, scale);
-    }
-
-    // Lit architectural window rows on both visible facades
-    const winCols = w > 1.5 ? 3 : 2;
-    for (let f = 0; f < floors; f++) {
-      const wz = z + 0.45 + f * 0.5;
-      for (let c = 0; c < winCols; c++) {
-        const lit = ((f + c + seed) % 4 !== 0);
-        ctx.fillStyle = lit ? ((f + seed) % 3 === 0 ? '#7dd3fc' : '#fde68a') : '#0f172a';
-        const u = x + (w / (winCols + 1)) * (c + 1);
-        const pL = this.iso(u, y + d, wz, scale);
-        ctx.fillRect(pL.x - 3.5, pL.y - 3, 7, 5);
-
-        const v = y + (d / (winCols + 1)) * (c + 1);
-        const pR = this.iso(x + w, v, wz, scale);
-        ctx.fillRect(pR.x - 3.5, pR.y - 3, 7, 5);
-      }
-    }
-
-    // Ground-floor awning canopy + glowing glass entrance door on front-left face
-    if (w >= 1.2) {
-      this.drawIsoBox(x + w * 0.28, y + d - 0.05, z + 0.14, w * 0.44, 0.28, 0.34, '#fbbf24', '#d97706', '#92400e', null, scale);
-      const doorPt = this.iso(x + w * 0.5, y + d + 0.02, z + 0.28, scale);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(doorPt.x - 4, doorPt.y - 5, 8, 10);
-    }
-
-    return { bounds: main.bounds, topZ: z + 0.26 + hBase + pentH };
-  }
-
-  drawIsoTree(x, y, z, scale) {
-    this.drawIsoBox(x - 0.12, y - 0.12, z, 0.24, 0.24, 0.45, '#78350f', '#451a03', '#451a03', null, scale);
-    this.drawIsoBox(x - 0.38, y - 0.38, z + 0.45, 0.76, 0.76, 0.65, '#22c55e', '#16a34a', '#15803d', null, scale);
-    this.drawIsoBox(x - 0.24, y - 0.24, z + 1.1, 0.48, 0.48, 0.35, '#4ade80', '#22c55e', '#16a34a', null, scale);
-  }
-
-  registerHitbox(bounds, payload) {
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const pt of bounds) {
-      if (pt.x < minX) minX = pt.x;
-      if (pt.y < minY) minY = pt.y;
-      if (pt.x > maxX) maxX = pt.x;
-      if (pt.y > maxY) maxY = pt.y;
-    }
-    this.hitboxes.push({ minX, minY, maxX, maxY, payload });
+  registerHitbox(x, y, w, h, payload) {
+    this.hitboxes.push({ minX: x, minY: y, maxX: x + w, maxY: y + h, payload });
   }
 
   updateHover() {
@@ -266,25 +163,90 @@ class IsometricCityEngine {
     for (let i = this.hitboxes.length - 1; i >= 0; i--) {
       const hb = this.hitboxes[i];
       if (mx >= hb.minX && mx <= hb.maxX && my >= hb.minY && my <= hb.maxY) {
+        if (hb.payload && hb.payload.kind === 'SWITCH_SHELF') {
+          this.activeShelfIndex = hb.payload.shelfIndex;
+          window.soundEngine.playInteract();
+          return;
+        }
+        if (hb.payload && hb.payload.kind === 'SWITCH_FLOOR') {
+          this.activeFloorIndex = hb.payload.floorIndex;
+          window.soundEngine.playDoor();
+          return;
+        }
         window.onCanvasObjectClick(hb.payload);
         return;
       }
     }
   }
 
+  // Converts image-space pixel coords (0..1024, 0..576) to centered canvas local coords
+  ix(px) { return px - this.sceneW / 2; }
+  iy(py) { return py - this.sceneH / 2; }
+
+  drawSceneBackground(assetKey) {
+    const ctx = this.ctx;
+    const x = -this.sceneW / 2;
+    const y = -this.sceneH / 2;
+    const img = this.images[assetKey];
+
+    // Subtle dark outer frame glow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.fillRect(x - 6, y - 6, this.sceneW + 12, this.sceneH + 12);
+
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.drawImage(img, x, y, this.sceneW, this.sceneH);
+    } else {
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(x, y, this.sceneW, this.sceneH);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 14px "Inter", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Loading HD-2D Scene Artwork...', 0, 0);
+    }
+
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, this.sceneW, this.sceneH);
+  }
+
+  drawGlow(x, y, radius, rgbaInner, rgbaOuter = 'rgba(0,0,0,0)') {
+    const ctx = this.ctx;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, radius);
+    g.addColorStop(0, rgbaInner);
+    g.addColorStop(1, rgbaOuter);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ============================================================================
+  // RENDER ENTRYPOINT
+  // ============================================================================
   render() {
     const ctx = this.ctx;
     const w = window.innerWidth, h = window.innerHeight;
 
-    // Deep twilight city sky with subtle stars
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#050814');
-    grad.addColorStop(0.55, '#0b1326');
-    grad.addColorStop(1, '#161b33');
-    ctx.fillStyle = grad;
+    const bg = ctx.createRadialGradient(w / 2, h / 2, 120, w / 2, h / 2, Math.max(w, h) * 0.75);
+    bg.addColorStop(0, '#0f172a');
+    bg.addColorStop(1, '#050811');
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
     this.hitboxes = [];
+
+    ctx.save();
+    const cx = w / 2 + this.cam.x;
+    const cy = h / 2 + this.cam.y;
+    ctx.translate(cx, cy);
+    ctx.scale(this.cam.zoom, this.cam.zoom);
+
+    this._t = (lx, ly, lw = 0, lh = 0) => ({
+      x: cx + lx * this.cam.zoom,
+      y: cy + ly * this.cam.zoom,
+      w: lw * this.cam.zoom,
+      h: lh * this.cam.zoom
+    });
 
     if (this.viewMode === 'CITY_VIEW') {
       this.renderCityView();
@@ -295,304 +257,348 @@ class IsometricCityEngine {
     } else if (this.viewMode === 'ROOM_VIEW') {
       this.renderRoomView();
     }
+
+    ctx.restore();
   }
 
   // ============================================================================
-  // 1. CITY VIEW — Dense 3D Metropolis showing all 13 Neighborhoods
+  // 1. CITY VIEW — 1024x576 Dense 13-Neighborhood Pixel City
   // ============================================================================
   renderCityView() {
-    const scale = 20;
-    const ox = -11, oy = -7;
+    this.drawSceneBackground('city');
+    const ctx = this.ctx;
 
-    // City bedrock & water canal along the bottom edge
-    this.drawIsoBox(ox - 1.5, oy - 1.5, -0.5, 25.5, 16.5, 0.5, '#0f172a', '#070b14', '#0b1120', '#1e293b', scale);
-    this.drawIsoBox(ox - 1.5, oy + 13.3, -0.45, 25.5, 1.7, 0.48, '#0284c7', '#0369a1', '#075985', null, scale);
+    // Map all 13 CityDistrict enum IDs onto the exact matching city blocks in city_view.jpg
+    const blockCoords = {
+      AI_ML:                   { px: 14,  py: 6,   w: 170, h: 176 },
+      RESEARCH:                { px: 208, py: 6,   w: 180, h: 176 },
+      COMPETITIVE_PROGRAMMING: { px: 414, py: 6,   w: 200, h: 176 },
+      DESIGN:                  { px: 640, py: 6,   w: 168, h: 176 },
+      FRONTEND:                { px: 832, py: 6,   w: 178, h: 176 },
 
-    // Avenue grid roads between district blocks
-    for (let r = 0; r <= 3; r++) {
-      this.drawIsoBox(ox - 0.8, oy + r * 4.4 - 0.5, 0.01, 23.5, 0.7, 0.03, '#1e293b', '#0f172a', '#0f172a', null, scale);
-    }
-    for (let c = 0; c <= 5; c++) {
-      this.drawIsoBox(ox + c * 4.5 - 0.5, oy - 0.8, 0.01, 0.7, 13.8, 0.03, '#1e293b', '#0f172a', '#0f172a', null, scale);
-    }
+      CYBERSECURITY:           { px: 14,  py: 204, w: 170, h: 170 },
+      DATA_DB:                 { px: 208, py: 204, w: 180, h: 170 },
+      OPEN_SOURCE:             { px: 414, py: 204, w: 200, h: 170 },
+      DEVOPS_CLOUD:            { px: 640, py: 204, w: 168, h: 170 },
+      MOBILE:                  { px: 832, py: 204, w: 178, h: 170 },
 
-    // Moving glowing vehicles along main avenue
-    this.pedestrians.slice(0, 6).forEach((car, idx) => {
-      const roadY = oy + (idx % 3) * 4.4 - 0.25;
-      const carX = ox + car.pos * 22;
-      this.drawIsoBox(carX, roadY, 0.05, 0.35, 0.2, 0.16, car.color, '#1e293b', '#0f172a', null, scale);
+      EMBEDDED_IOT:            { px: 14,  py: 392, w: 254, h: 118 },
+      GAME_DEV:                { px: 548, py: 392, w: 196, h: 118 },
+      BACKEND:                 { px: 768, py: 392, w: 242, h: 118 }
+    };
+
+    // Animated strolling townsfolk along avenues
+    const lanes = [this.iy(192), this.iy(380), this.iy(516)];
+    this.townsfolk.slice(0, 9).forEach((p, idx) => {
+      const tx = this.ix(24 + p.pos * 976);
+      const ty = lanes[idx % lanes.length];
+      this.drawTinyWalker(tx, ty, p.shirt);
     });
 
-    const sorted = [...this.neighborhoods].sort((a, b) => (a.blockCol + a.blockRow) - (b.blockCol + b.blockRow));
-    for (const n of sorted) {
-      const bx = ox + n.blockCol * 4.5 + 0.3;
-      const by = oy + n.blockRow * 4.4 + 0.3;
+    // Subtle fountain ripple pulse in central plaza
+    const pulse = 8 + Math.sin(this.tick * 0.12) * 3;
+    this.drawGlow(this.ix(514), this.iy(288), 32 + pulse, 'rgba(56, 189, 248, 0.25)');
+
+    this.neighborhoods.forEach((n) => {
+      const box = blockCoords[n.id];
+      if (!box) return;
+      const lx = this.ix(box.px);
+      const ly = this.iy(box.py);
       const isHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === n.id;
 
-      // District city block base
-      const block = this.drawIsoBox(bx, by, 0, 3.8, 3.6, 0.16, isHovered ? '#334155' : '#1e293b', '#0f172a', '#162032', n.color, scale);
+      if (isHovered) {
+        ctx.fillStyle = this.hexToRgba(n.color, 0.16);
+        ctx.beginPath();
+        ctx.roundRect(lx, ly, box.w, box.h, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = this.hexToRgba(n.color, 0.5);
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.roundRect(lx, ly, box.w, box.h, 8);
+        ctx.stroke();
+      }
 
-      // 6 dense realistic buildings per neighborhood block (resident skyscrapers + neighborhood towers)
-      const residents = n.residents || [];
-      const slots = [
-        [0.25, 0.25, 1.35, 1.35],
-        [2.05, 0.25, 1.35, 1.35],
-        [0.25, 1.95, 1.35, 1.35],
-        [2.05, 1.95, 1.15, 1.15]
-      ];
-      slots.forEach(([sx, sy, sw, sd], idx) => {
-        const res = residents[idx];
-        const floors = res ? Math.max(3, (res.roomCount || 2) + 1) : (2 + ((n.blockCol + idx) % 2));
-        this.drawRealisticBuilding(bx + sx, by + sy, 0.16, sw, sd, floors, n.color, n.blockCol * 7 + idx, scale, isHovered, Boolean(res));
-      });
+      // Crisp floating RPG district pill plaque
+      const shortName = n.name.length > 18 ? n.name.slice(0, 17) + '…' : n.name;
+      const tag = `${n.icon} ${shortName} (${n.residentCount})`;
+      ctx.font = '600 10px "Inter", sans-serif';
+      const pillW = Math.min(box.w - 8, ctx.measureText(tag).width + 14);
+      const pillX = lx + (box.w - pillW) / 2;
+      const pillY = ly + box.h - 21;
 
-      // Tiny park corner tree
-      this.drawIsoTree(bx + 3.45, by + 3.2, 0.16, scale);
+      ctx.fillStyle = isHovered ? 'rgba(15, 23, 42, 0.96)' : 'rgba(9, 13, 24, 0.86)';
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, 18, 5);
+      ctx.fill();
+      ctx.strokeStyle = isHovered ? '#ffffff' : n.color;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
 
-      this.registerHitbox(block.bounds, {
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.fillText(tag, lx + box.w / 2, pillY + 12);
+
+      const sb = this._t(lx, ly, box.w, box.h);
+      this.registerHitbox(sb.x, sb.y, sb.w, sb.h, {
         kind: 'NEIGHBORHOOD',
         id: n.id,
         title: `${n.icon} ${n.name}`,
-        subtitle: `${n.residentCount} Resident(s) • Click to enter Neighborhood`,
+        subtitle: `${n.residentCount} Resident(s) • Click to enter Neighborhood View`,
         color: n.color,
         data: n
       });
-
-      const labelPt = this.iso(bx + 1.9, by + 1.8, 3.6, scale);
-      this.drawFloatingTag(labelPt.x, labelPt.y, `${n.icon} ${n.name}`, `${n.residentCount} Residents`, n.color, isHovered);
-    }
+    });
   }
 
   // ============================================================================
-  // 2. NEIGHBORHOOD VIEW — Detailed District Block w/ Realistic Buildings & Pedestrians
+  // 2. NEIGHBORHOOD VIEW — 1024x576 Closer Waterfront District View
   // ============================================================================
   renderNeighborhoodView() {
     const n = this.selectedNeighborhood;
     if (!n) return;
-    const scale = 36;
 
-    // Large district terrain slab + paved sidewalks + avenues
-    this.drawIsoBox(-7.5, -7.5, -0.4, 15, 15, 0.4, '#111827', '#070b14', '#0b1120', n.color, scale);
-    // Horizontal & vertical asphalt roads
-    this.drawIsoBox(-7.5, -0.9, 0.01, 15, 1.8, 0.04, '#1e293b', '#0f172a', '#0f172a', null, scale);
-    this.drawIsoBox(-0.9, -7.5, 0.01, 1.8, 15, 0.04, '#1e293b', '#0f172a', '#0f172a', null, scale);
+    this.drawSceneBackground('neighborhood');
+    const ctx = this.ctx;
 
-    // White crosswalk stripes
-    for (let s = -0.6; s <= 0.6; s += 0.35) {
-      this.drawIsoBox(-1.4, s, 0.05, 0.4, 0.18, 0.01, '#cbd5e1', '#94a3b8', '#94a3b8', null, scale);
-      this.drawIsoBox(1.0, s, 0.05, 0.4, 0.18, 0.01, '#cbd5e1', '#94a3b8', '#94a3b8', null, scale);
-    }
+    // Animated ambient fountain glow & promenade walkers
+    const pulse = Math.sin(this.tick * 0.14) * 4;
+    this.drawGlow(this.ix(512), this.iy(302), 54 + pulse, 'rgba(56, 189, 248, 0.3)');
 
-    // Central park fountain plaza
-    this.drawIsoBox(-0.6, -0.6, 0.05, 1.2, 1.2, 0.18, '#0284c7', '#0369a1', '#075985', '#38bdf8', scale);
-
-    // Streetlights & trees around the neighborhood quadrants
-    const trees = [[-6.5, -6.5], [6.2, -6.5], [-6.5, 6.2], [6.2, 6.2], [-1.5, -5.5], [1.6, 5.5]];
-    trees.forEach(([tx, ty]) => this.drawIsoTree(tx, ty, 0.01, scale));
-
-    // Animated pedestrians walking along sidewalks
-    this.pedestrians.slice(0, 8).forEach((ped, idx) => {
-      const px = idx % 2 === 0 ? (-6 + ped.pos * 12) : (idx % 4 === 1 ? -1.15 : 1.15);
-      const py = idx % 2 === 0 ? (idx % 4 === 0 ? -1.15 : 1.15) : (-6 + ped.pos * 12);
-      this.drawIsoBox(px, py, 0.05, 0.22, 0.22, 0.42, '#fde68a', ped.color, ped.color, null, scale);
+    this.townsfolk.slice(0, 6).forEach((p, idx) => {
+      const tx = this.ix(30 + p.pos * 964);
+      const ty = this.iy(idx % 2 === 0 ? 208 : 472);
+      this.drawTinyWalker(tx, ty, p.shirt);
     });
 
-    // Parked pixel cars
-    this.drawIsoBox(-3.5, -0.65, 0.05, 0.75, 0.4, 0.28, '#38bdf8', '#0284c7', '#0369a1', null, scale);
-    this.drawIsoBox(2.8, 0.3, 0.05, 0.75, 0.4, 0.28, '#ec4899', '#be185d', '#9d174d', null, scale);
+    // District header sign at top edge
+    const headerText = `${n.icon} ${n.name}  •  ${n.residentCount} Resident(s)`;
+    ctx.font = '700 12px "Inter", sans-serif';
+    const hw = Math.max(240, ctx.measureText(headerText).width + 28);
+    ctx.fillStyle = 'rgba(9, 13, 24, 0.92)';
+    ctx.beginPath(); ctx.roundRect(-hw / 2, this.iy(8), hw, 24, 6); ctx.fill();
+    ctx.strokeStyle = n.color; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'center';
+    ctx.fillText(headerText, 0, this.iy(24));
 
-    // Resident Apartment Buildings + Surrounding Neighborhood Tech Hubs (8 building plots!)
-    const residents = n.residents || [];
-    const plots = [
-      [-5.6, -5.6], [2.2, -5.6], [-5.6, 2.2], [2.2, 2.2],
-      [-5.6, -2.9], [2.2, -2.9], [-2.9, 2.2], [4.9, 2.2]
+    // Building slots mapped directly onto the buildings in neighborhood_view.jpg
+    const slots = [
+      { px: 28,  py: 12,  w: 288, h: 192, labelPos: 'bottom' }, // Top-left AI/Plaza tower cluster
+      { px: 700, py: 12,  w: 298, h: 192, labelPos: 'bottom' }, // Top-right studio cluster
+      { px: 356, py: 12,  w: 298, h: 192, labelPos: 'bottom' }, // Top-center hall
+      { px: 28,  py: 238, w: 288, h: 222, labelPos: 'top' },    // Bottom-left vault buildings
+      { px: 700, py: 242, w: 298, h: 218, labelPos: 'top' }     // Bottom-right server loft
     ];
 
-    plots.forEach(([px, py], idx) => {
+    const residents = n.residents || [];
+    slots.forEach((slot, idx) => {
       const res = residents[idx];
-      if (res) {
-        const isHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === res.id;
-        const floors = Math.max(3, (res.roomCount || 2) + 1);
-        const b = this.drawRealisticBuilding(px, py, 0.02, 2.2, 2.2, floors, n.color, idx + 1, scale, isHovered, true);
+      if (!res) return;
 
-        this.registerHitbox(b.bounds, {
-          kind: 'APARTMENT',
-          id: res.id,
-          title: `🏢 ${res.name}'s Apartment`,
-          subtitle: `${res.role} • ${res.roomCount} Rooms • Click to Step Inside`,
-          color: n.color,
-          data: res
-        });
+      const lx = this.ix(slot.px);
+      const ly = this.iy(slot.py);
+      const isHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === res.id;
 
-        const pt = this.iso(px + 1.1, py + 1.1, b.topZ + 0.55, scale);
-        this.drawFloatingTag(pt.x, pt.y, res.name, `${res.roomCount} Rooms • ${res.projectCount} Projects`, n.color, isHovered);
+      // Subtle architectural highlight around the resident's building
+      if (isHovered) {
+        ctx.fillStyle = this.hexToRgba(n.color, 0.16);
+        ctx.beginPath(); ctx.roundRect(lx, ly, slot.w, slot.h, 8); ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
       } else {
-        // Surrounding realistic neighborhood buildings (Coffee Roastery, Co-Working Loft, Studio Annex)
-        const b = this.drawRealisticBuilding(px, py, 0.02, 1.9, 1.9, 2 + (idx % 2), '#64748b', idx + 5, scale, false, false);
-        const hubNames = ['☕ Dev Cafe', '📚 Tech Library', '🛠️ Maker Hub', '🌿 Rooftop Garden'];
-        const pt = this.iso(px + 0.95, py + 0.95, b.topZ + 0.35, scale);
-        this.drawFloatingTag(pt.x, pt.y, hubNames[idx % hubNames.length], n.name, '#64748b', false);
+        ctx.strokeStyle = this.hexToRgba(n.color, 0.55);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(lx, ly, slot.w, slot.h, 8); ctx.stroke();
       }
+
+      // Floating resident nameplate
+      const badgeY = slot.labelPos === 'bottom' ? ly + slot.h - 32 : ly + 8;
+      const bw = Math.min(220, slot.w - 16);
+      const bx = lx + (slot.w - bw) / 2;
+
+      ctx.fillStyle = 'rgba(9, 13, 24, 0.92)';
+      ctx.beginPath(); ctx.roundRect(bx, badgeY, bw, 28, 6); ctx.fill();
+      ctx.strokeStyle = isHovered ? '#ffffff' : n.color;
+      ctx.lineWidth = 1.4; ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 11px "Inter", sans-serif';
+      ctx.fillText(`🏢 ${res.name}`, bx + bw / 2, badgeY + 12);
+      ctx.fillStyle = '#fde68a';
+      ctx.font = '9px "Fira Code", monospace';
+      ctx.fillText(`${res.roomCount} Rooms • ${res.projectCount} Proj`, bx + bw / 2, badgeY + 23);
+
+      const hb = this._t(lx, ly, slot.w, slot.h);
+      this.registerHitbox(hb.x, hb.y, hb.w, hb.h, {
+        kind: 'APARTMENT',
+        id: res.id,
+        title: `🏢 ${res.name}'s Apartment`,
+        subtitle: `${res.role} • ${res.roomCount} Rooms • Click to enter`,
+        color: n.color,
+        data: res
+      });
     });
   }
 
   // ============================================================================
-  // 3. APARTMENT VIEW — Realistic Pixel-Art Apartment w/ Labeled Room Doors!
+  // 3. APARTMENT VIEW — 1024x576 Dollhouse Cross-Section + Dynamic Floors & Doors
   // ============================================================================
   renderApartmentView() {
     const apt = this.selectedApartment;
     const res = this.selectedResident;
     if (!apt || !apt.rooms) return;
 
+    this.drawSceneBackground('apartment');
     const ctx = this.ctx;
-    const cw = window.innerWidth - 400; // Center inside open space left of side inspector
-    const ch = window.innerHeight;
-    const rooms = apt.rooms;
+    const allRooms = apt.rooms;
+    const totalFloors = Math.max(1, Math.ceil(allRooms.length / 4));
+    if (this.activeFloorIndex >= totalFloors) this.activeFloorIndex = 0;
 
-    // Apartment room dimensions in crisp pixel-art coordinates
-    const aptW = Math.min(820, Math.max(580, cw - 60));
-    const aptH = Math.min(540, ch - 160);
-    const ox = Math.max(30, (cw - aptW) / 2 + this.cam.x * 0.25);
-    const oy = Math.max(90, (ch - aptH) / 2 + this.cam.y * 0.25);
+    const floorStart = this.activeFloorIndex * 4;
+    const visibleRooms = allRooms.slice(floorStart, floorStart + 4);
 
-    // Outer Apartment Drop Shadow & Structural Border
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(ox + 10, oy + 12, aptW, aptH);
+    // 4 wing layouts directly matching the 4 rooms in apartment_view.jpg
+    const wings = [
+      { wingPx: 72,  wingPy: 22,  wingW: 342, wingH: 226, doorPx: 392, doorPy: 170, plaqueSide: 'left'  },
+      { wingPx: 604, wingPy: 22,  wingW: 336, wingH: 226, doorPx: 594, doorPy: 150, plaqueSide: 'right' },
+      { wingPx: 62,  wingPy: 266, wingW: 352, wingH: 228, doorPx: 392, doorPy: 274, plaqueSide: 'left'  },
+      { wingPx: 604, wingPy: 266, wingW: 348, wingH: 228, doorPx: 594, doorPy: 274, plaqueSide: 'right' }
+    ];
 
-    // Back Wall (Warm Architectural Plaster + Baseboard + City Skyline Windows!)
-    const wallH = Math.round(aptH * 0.42);
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(ox, oy, aptW, wallH);
-    // Subtle vertical wallpaper stripes
-    ctx.fillStyle = '#253349';
-    for (let x = ox + 12; x < ox + aptW; x += 28) ctx.fillRect(x, oy, 4, wallH);
-    // Baseboard molding
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(ox, oy + wallH - 10, aptW, 10);
-
-    // City Skyline Windows along top-right & top-left
-    this.drawPixelWindow(ox + 28, oy + 26, 95, 72);
-    this.drawPixelWindow(ox + aptW - 123, oy + 26, 95, 72);
-
-    // Apartment Hardwood Floor with crisp pixel planks
-    const floorY = oy + wallH;
-    const floorH = aptH - wallH;
-    ctx.fillStyle = '#78350f';
-    ctx.fillRect(ox, floorY, aptW, floorH);
-    ctx.fillStyle = '#92400e';
-    for (let y = floorY; y < oy + aptH; y += 20) {
-      ctx.fillRect(ox, y, aptW, 2);
-      for (let x = ox + ((y % 40 === 0) ? 0 : 28); x < ox + aptW; x += 56) {
-        ctx.fillRect(x, y, 2, 20);
-      }
-    }
-
-    // Cozy Living Area Rug in center of hallway
-    const rugW = aptW * 0.62, rugH = floorH * 0.56;
-    const rugX = ox + (aptW - rugW) / 2, rugY = floorY + (floorH - rugH) / 2 + 10;
-    ctx.fillStyle = '#312e81';
-    ctx.fillRect(rugX, rugY, rugW, rugH);
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(rugX + 6, rugY + 6, rugW - 12, rugH - 12);
-
-    // Cozy Pixel Sofa & Coffee Table + Potted Plant in Living Lounge
-    this.drawPixelSofa(rugX + 26, rugY + rugH - 64);
-    this.drawPixelCoffeeTable(rugX + 145, rugY + rugH - 52);
-    this.drawPixelPlant(ox + 34, floorY + 28);
-    this.drawPixelPlant(ox + aptW - 64, floorY + 28);
-
-    // LABELED ROOM DOORS along the back hallway wall!
-    // Each door has the Room's Name written clearly on a plaque on the door!
-    const doorCount = rooms.length;
-    const doorAreaStart = ox + 145;
-    const doorAreaW = aptW - 290;
-    const spacing = doorAreaW / doorCount;
-    const doorW = Math.min(104, spacing - 16);
-    const doorH = Math.min(138, wallH - 36);
-
-    rooms.forEach((room, idx) => {
-      const dx = doorAreaStart + idx * spacing + (spacing - doorW) / 2;
-      const dy = oy + wallH - doorH - 4;
-      const isHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === room.id;
+    visibleRooms.forEach((room, idx) => {
       const color = room.themeColor || '#38bdf8';
+      const isHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === room.id;
+      const projCount = (room.shelves || []).reduce((a, s) => a + (s.rows || []).length, 0);
+      const wSpec = wings[idx];
+      const rx = this.ix(wSpec.wingPx);
+      const ry = this.iy(wSpec.wingPy);
 
-      // Door frame
-      ctx.fillStyle = isHovered ? '#ffffff' : '#64748b';
-      ctx.fillRect(dx - 4, dy - 4, doorW + 8, doorH + 4);
+      if (isHovered) {
+        ctx.fillStyle = this.hexToRgba(color, 0.16);
+        ctx.beginPath(); ctx.roundRect(rx, ry, wSpec.wingW, wSpec.wingH, 8); ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
 
-      // Door wood/metal panels
-      ctx.fillStyle = isHovered ? this.shadeHex(color, 15) : '#334155';
-      ctx.fillRect(dx, dy, doorW, doorH);
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(dx + 10, dy + 56, doorW - 20, doorH - 72);
+      // Labeled Door Frame on the central hallway wall!
+      const dx = this.ix(wSpec.doorPx);
+      const dy = this.iy(wSpec.doorPy);
+      this.drawGlow(dx + 18, dy + 28, 34, this.hexToRgba(color, isHovered ? 0.6 : 0.32));
 
-      // Glowing room accent light strip at top of door
-      ctx.fillStyle = color;
-      ctx.fillRect(dx + 6, dy + 6, doorW - 12, 6);
-
-      // Brass doorknob
-      ctx.fillStyle = '#fbbf24';
-      ctx.fillRect(dx + doorW - 16, dy + doorH * 0.56, 7, 7);
-
-      // Welcome mat below door
-      ctx.fillStyle = color;
-      ctx.fillRect(dx + 8, oy + wallH + 4, doorW - 16, 12);
-
-      // PLAQUE WRITTEN ON THE DOOR WITH THE ROOM'S NAME!
-      ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = isHovered ? '#fef08a' : color;
+      ctx.fillStyle = 'rgba(120, 53, 15, 0.9)';
+      ctx.beginPath(); ctx.roundRect(dx, dy, 36, 56, 4); ctx.fill();
+      ctx.strokeStyle = isHovered ? '#ffffff' : '#fbbf24';
       ctx.lineWidth = 2;
-      ctx.fillRect(dx + 5, dy + 16, doorW - 10, 34);
-      ctx.strokeRect(dx + 5, dy + 16, doorW - 10, 34);
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(wSpec.plaqueSide === 'left' ? dx + 8 : dx + 28, dy + 30, 3, 0, Math.PI * 2); ctx.fill();
+
+      // Door Nameplate directly beside the Door with Room's Name Written Clearly!
+      const plaqueW = 158, plaqueH = 36;
+      const px = wSpec.plaqueSide === 'left' ? (dx - plaqueW - 6) : (dx + 42);
+      const py = dy + 10;
+
+      ctx.fillStyle = isHovered ? 'rgba(15, 23, 42, 0.98)' : 'rgba(9, 13, 24, 0.94)';
+      ctx.beginPath(); ctx.roundRect(px, py, plaqueW, plaqueH, 6); ctx.fill();
+      ctx.strokeStyle = isHovered ? '#ffffff' : color;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
 
       ctx.textAlign = 'center';
       ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 10px "Inter", sans-serif';
-      const shortName = room.name.length > 14 ? room.name.slice(0, 13) + '…' : room.name;
-      ctx.fillText(`${room.roomIcon || ''} ${shortName}`, dx + doorW / 2, dy + 31);
+      ctx.font = '700 10px "Inter", sans-serif';
+      const shortName = room.name.length > 20 ? room.name.slice(0, 19) + '…' : room.name;
+      ctx.fillText(`🚪 ${shortName}`, px + plaqueW / 2, py + 15);
       ctx.fillStyle = color;
       ctx.font = '9px "Fira Code", monospace';
-      const totalProj = (room.shelves || []).reduce((a, s) => a + (s.rows || []).length, 0);
-      ctx.fillText(`${totalProj} Proj • Click Door`, dx + doorW / 2, dy + 44);
+      ctx.fillText(`${projCount} Proj • Enter Room`, px + plaqueW / 2, py + 28);
 
-      this.registerHitbox(
-        [{ x: dx - 4, y: dy - 4 }, { x: dx + doorW + 4, y: dy + doorH + 16 }],
-        {
-          kind: 'ROOM',
-          id: room.id,
-          title: `🚪 Enter ${room.name}`,
-          subtitle: `${room.roomDescription} (Click door to open room)`,
-          color: color,
-          data: room
-        }
-      );
+      const wingHb = this._t(rx, ry, wSpec.wingW, wSpec.wingH);
+      this.registerHitbox(wingHb.x, wingHb.y, wingHb.w, wingHb.h, {
+        kind: 'ROOM', id: room.id, title: `🚪 ${room.name}`,
+        subtitle: `${room.roomDescription} • Click door or room to enter`, color, data: room
+      });
+      const doorHb = this._t(Math.min(dx, px), Math.min(dy, py), plaqueW + 44, 58);
+      this.registerHitbox(doorHb.x, doorHb.y, doorHb.w, doorHb.h, {
+        kind: 'ROOM', id: room.id, title: `🚪 ${room.name}`,
+        subtitle: `${room.roomDescription} • Click door to enter`, color, data: room
+      });
     });
 
-    // Busy Animated Resident in the Apartment Hallway (heading toward their work!)
-    const resX = rugX + rugW * 0.65 + Math.sin(this.tick * 0.03) * 28;
-    const resY = rugY + 26;
-    this.drawPixelResident(resX, resY, res ? res.avatarSprite : 'avatar_cyan', true, res ? res.displayName : 'Resident', res ? res.statusMessage : 'Working in my rooms!');
+    // Clickable Resident Avatar in central oak hallway -> Opens Full Profile & Project Manager!
+    if (res) {
+      const rx = this.ix(506);
+      const ry = this.iy(218) + Math.sin(this.tick * 0.08) * 2;
+      const charHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === 'resident-avatar-hall';
+      if (charHovered) {
+        this.drawGlow(this.ix(506), this.iy(266), 34, 'rgba(56, 189, 248, 0.55)');
+      }
+      this.drawSpeechBubble(rx, ry, `👤 ${res.displayName} (Click for Profile & Add Projects)`, charHovered ? '#ffffff' : '#38bdf8');
 
-    // Outer architectural frame
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(ox, oy, aptW, aptH);
+      const resHb = this._t(this.ix(468), this.iy(215), 76, 86);
+      this.registerHitbox(resHb.x, resHb.y, resHb.w, resHb.h, {
+        kind: 'RESIDENT_PROFILE',
+        id: 'resident-avatar-hall',
+        title: `👤 ${res.displayName}'s Profile`,
+        subtitle: 'Click person to view CV/GitHub profile, sync repos & add projects',
+        color: '#38bdf8',
+        data: res
+      });
+    }
 
-    // Apartment Address Sign at top
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(ox + aptW / 2 - 170, oy - 16, 340, 26);
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(ox + aptW / 2 - 170, oy - 16, 340, 26);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#fef08a';
-    ctx.font = 'bold 12px "Inter", sans-serif';
-    ctx.fillText(`🏠 ${apt.name} — Hallway & Room Doors`, ox + aptW / 2, oy + 1);
+    // Floor Switcher Pills when Resident owns > 4 skill rooms (not bounded to 4!)
+    if (totalFloors > 1) {
+      const pillY = this.iy(518);
+      const totalBarW = totalFloors * 150 + (totalFloors - 1) * 10;
+      const startX = -totalBarW / 2;
+      for (let f = 0; f < totalFloors; f++) {
+        const fx = startX + f * 160;
+        const active = f === this.activeFloorIndex;
+        const startNum = f * 4 + 1;
+        const endNum = Math.min(allRooms.length, (f + 1) * 4);
+        const hbId = `switch-floor-${f}`;
+        const isHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === hbId;
+
+        ctx.fillStyle = active ? 'rgba(14, 116, 144, 0.96)' : 'rgba(9, 13, 24, 0.93)';
+        ctx.beginPath(); ctx.roundRect(fx, pillY, 150, 26, 6); ctx.fill();
+        ctx.strokeStyle = active ? '#fbbf24' : (isHovered ? '#ffffff' : '#38bdf8');
+        ctx.lineWidth = active ? 2 : 1.4; ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = active ? '#fef08a' : '#e2e8f0';
+        ctx.font = '700 10px "Inter", sans-serif';
+        ctx.fillText(`🏢 Floor ${f + 1} (Rooms ${startNum}–${endNum})`, fx + 75, pillY + 17);
+
+        const fHb = this._t(fx, pillY, 150, 26);
+        this.registerHitbox(fHb.x, fHb.y, fHb.w, fHb.h, {
+          kind: 'SWITCH_FLOOR',
+          floorIndex: f,
+          id: hbId,
+          title: `🏢 Switch to Floor ${f + 1}`,
+          subtitle: `${allRooms.length} total skill rooms in this apartment`,
+          color: '#fbbf24'
+        });
+      }
+    }
+
+    // Apartment header banner
+    const title = `🏠 ${apt.name} (${allRooms.length} Skill Rooms) — Click Any Door or Click Resident`;
+    ctx.font = '700 11px "Inter", sans-serif';
+    const tw = Math.max(340, ctx.measureText(title).width + 28);
+    ctx.fillStyle = 'rgba(9, 13, 24, 0.92)';
+    ctx.beginPath(); ctx.roundRect(-tw / 2, this.iy(6), tw, 22, 6); ctx.fill();
+    ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fef08a';
+    ctx.fillText(title, 0, this.iy(21));
   }
 
   // ============================================================================
-  // 4. ROOM VIEW — Distinct Vibe Pixel Interior, Busy Resident, Exit Door & 3-Row Shelves!
+  // 4. ROOM VIEW — 1024x576 Exact Lab / Server / Design Room + Interactive Shelves!
   // ============================================================================
   renderRoomView() {
     const room = this.selectedRoom;
@@ -600,439 +606,329 @@ class IsometricCityEngine {
     if (!room) return;
 
     const ctx = this.ctx;
-    const cw = window.innerWidth - 400;
-    const ch = window.innerHeight;
-    const rw = Math.min(840, Math.max(600, cw - 60));
-    const rh = Math.min(550, ch - 150);
-    const ox = Math.max(30, (cw - rw) / 2 + this.cam.x * 0.25);
-    const oy = Math.max(90, (ch - rh) / 2 + this.cam.y * 0.25);
-    const wallH = Math.round(rh * 0.44);
-    const floorY = oy + wallH;
-    const floorH = rh - wallH;
-    const theme = room.themeColor || '#38bdf8';
+    const theme = room.themeColor || '#a855f7';
 
-    // Room Vibe Palette per RoomType
-    const rt = room.roomType;
-    let wallBg = '#1e293b', floorBg = '#334155', floorAccent = '#475569';
-    if (rt === 'LAB') {
-      wallBg = '#0c192c'; floorBg = '#1e293b'; floorAccent = '#10b981'; // Sci-fi ML lab
-    } else if (rt === 'STUDIO' || rt === 'CREATIVE_ROOM') {
-      wallBg = '#2e1065'; floorBg = '#92400e'; floorAccent = '#b45309'; // Warm artistic loft
-    } else if (rt === 'SERVER_ROOM') {
-      wallBg = '#090d16'; floorBg = '#0f172a'; floorAccent = '#0284c7'; // Cold-aisle server room
-    } else if (rt === 'VAULT') {
-      wallBg = '#2a0a0a'; floorBg = '#1c1917'; floorAccent = '#ef4444'; // Security vault
-    } else if (rt === 'GARAGE') {
-      wallBg = '#1f2937'; floorBg = '#374151'; floorAccent = '#f59e0b'; // DevOps garage
+    // Select matching room illustration
+    let assetKey = 'room_lab';
+    if (room.roomType === 'SERVER_ROOM' || room.roomType === 'GARAGE' || room.roomType === 'HARDWARE_BENCH') {
+      assetKey = 'room_server';
+    } else if (room.roomType === 'DESIGN' || room.roomType === 'CREATIVE_ROOM' || room.roomType === 'STUDIO'
+            || room.roomType === 'GAME_WORKSHOP' || room.roomType === 'MOBILE_LOUNGE'
+            || room.roomType === 'COMMONS' || room.roomType === 'RESEARCH_STUDY') {
+      assetKey = 'room_design';
     }
+    this.drawSceneBackground(assetKey);
 
-    ctx.fillStyle = 'rgba(0,0,0,0.65)';
-    ctx.fillRect(ox + 10, oy + 12, rw, rh);
-
-    // Wall & Vibe Pattern
-    ctx.fillStyle = wallBg;
-    ctx.fillRect(ox, oy, rw, wallH);
-    ctx.fillStyle = floorAccent;
-    ctx.fillRect(ox, oy + wallH - 6, rw, 6);
-
-    // Floor & Vibe Tile Grid
-    ctx.fillStyle = floorBg;
-    ctx.fillRect(ox, floorY, rw, floorH);
-    ctx.strokeStyle = rt === 'SERVER_ROOM' || rt === 'LAB' ? 'rgba(56, 189, 248, 0.22)' : 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 1;
-    for (let x = ox; x < ox + rw; x += 36) {
-      ctx.beginPath(); ctx.moveTo(x, floorY); ctx.lineTo(x, oy + rh); ctx.stroke();
+    // 1) Left Wall Portal Exit Door (aligned to the exact neon left doorway of all 3 room scenes)
+    const ex = this.ix(32), ey = this.iy(174), ew = 56, eh = 196;
+    const exitHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === 'exit-room';
+    if (exitHovered) {
+      ctx.fillStyle = this.hexToRgba('#fbbf24', 0.18);
+      ctx.beginPath(); ctx.roundRect(ex, ey, ew, eh, 6); ctx.fill();
+      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2; ctx.stroke();
     }
-    for (let y = floorY; y < oy + rh; y += 28) {
-      ctx.beginPath(); ctx.moveTo(ox, y); ctx.lineTo(ox + rw, y); ctx.stroke();
-    }
+    ctx.fillStyle = 'rgba(9, 13, 24, 0.92)';
+    ctx.beginPath(); ctx.roundRect(ex - 2, ey - 24, 72, 20, 5); ctx.fill();
+    ctx.strokeStyle = exitHovered ? '#ffffff' : '#fbbf24'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fef08a'; ctx.font = '700 10px "Inter", sans-serif';
+    ctx.fillText('← EXIT', ex + 34, ey - 10);
 
-    // 1) EXIT DOOR ON LEFT WALL (labeled clearly!)
-    const exitDx = ox + 22, exitDy = oy + wallH - 122;
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(exitDx - 4, exitDy - 4, 82, 122);
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(exitDx, exitDy, 74, 118);
-    ctx.fillStyle = '#0f172a';
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 1.5;
-    ctx.fillRect(exitDx + 4, exitDy + 14, 66, 30);
-    ctx.strokeRect(exitDx + 4, exitDy + 14, 66, 30);
-    ctx.fillStyle = '#fbbf24';
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 9px "Inter", sans-serif';
-    ctx.fillText('← EXIT TO', exitDx + 37, exitDy + 26);
-    ctx.fillText('APARTMENT', exitDx + 37, exitDy + 38);
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillRect(exitDx + 58, exitDy + 66, 6, 6);
-    this.registerHitbox(
-      [{ x: exitDx, y: exitDy }, { x: exitDx + 74, y: exitDy + 118 }],
-      { kind: 'EXIT_ROOM', id: 'exit-room', title: '🚪 Exit to Apartment Hallway', subtitle: 'Return to room doors', color: '#fbbf24' }
-    );
-
-    // 2) BESPOKE ROOM-SPECIFIC PIXEL ART PROPS & VIBE!
-    this.drawRoomVibeProps(rt, ox, oy, rw, wallH, floorY, theme);
-
-    // 3) DESIGN ROOM POSTERS & POSTCARDS ON GALLERY WALL
-    const visuals = room.visualWorks || [];
-    visuals.forEach((vis, i) => {
-      const px = ox + 130 + i * 94;
-      const py = oy + 26;
-      const pw = vis.medium === 'POSTCARD' ? 68 : 62;
-      const ph = vis.medium === 'POSTCARD' ? 48 : 78;
-      const pal = vis.paletteColors || ['#0f172a', '#f43f5e', '#fbbf24'];
-      const isHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === vis.id;
-
-      ctx.fillStyle = isHovered ? '#ffffff' : '#fbbf24';
-      ctx.fillRect(px - 3, py - 3, pw + 6, ph + 6);
-      const g = ctx.createLinearGradient(px, py, px + pw, py + ph);
-      g.addColorStop(0, pal[0]);
-      g.addColorStop(1, pal[1] || pal[0]);
-      ctx.fillStyle = g;
-      ctx.fillRect(px, py, pw, ph);
-      // Geometric motif inside frame
-      ctx.fillStyle = pal[2] || '#ffffff';
-      ctx.fillRect(px + 10, py + 14, pw - 20, 8);
-      ctx.fillRect(px + 16, py + 30, 14, 14);
-
-      this.registerHitbox(
-        [{ x: px - 3, y: py - 3 }, { x: px + pw + 3, y: py + ph + 3 }],
-        { kind: 'VISUAL_WORK', id: vis.id, title: `🖼️ ${vis.medium}: ${vis.name}`, subtitle: `Tool: ${vis.toolUsed} • Click to inspect`, color: pal[1] || theme, data: vis }
-      );
+    const exitHb = this._t(ex - 4, ey - 26, ew + 18, eh + 28);
+    this.registerHitbox(exitHb.x, exitHb.y, exitHb.w, exitHb.h, {
+      kind: 'EXIT_ROOM', id: 'exit-room',
+      title: '🚪 Exit to Apartment Hallway',
+      subtitle: 'Return to labeled apartment doors (ESC)',
+      color: '#fbbf24'
     });
 
-    // 4) BUSY ANIMATED RESIDENT WORKING IN THIS ROOM!
-    const workerX = ox + 185;
-    const workerY = floorY + 86;
-    const workMsg = res ? (res.statusMessage || `Building in ${room.name}...`) : 'Coding...';
-    this.drawPixelResident(workerX, workerY, res ? res.avatarSprite : 'avatar_cyan', true, res ? res.displayName : 'Resident', workMsg, true);
-
-    // 5) PIXEL-ART 3-ROW PROJECT SHELVES ON RIGHT HALF OF ROOM!
-    const shelves = room.shelves || [];
-    const shelfW = 195;
-    const shelfH = 198;
-    const shelfStartX = ox + rw - (shelves.length * (shelfW + 18)) - 22;
-    const shelfY = oy + wallH - 72;
-
-    shelves.forEach((shelf, sIdx) => {
-      const sx = shelfStartX + sIdx * (shelfW + 18);
-      // Wooden/Steel Shelf Frame
-      ctx.fillStyle = '#451a03';
-      ctx.fillRect(sx, shelfY, shelfW, shelfH);
-      ctx.strokeStyle = '#d97706';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(sx, shelfY, shelfW, shelfH);
-
-      // Shelf Header Plaque
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(sx + 8, shelfY - 20, shelfW - 16, 18);
-      ctx.fillStyle = '#fbbf24';
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 10px "Fira Code", monospace';
-      ctx.fillText(`📚 ${shelf.name}`, sx + shelfW / 2, shelfY - 7);
-
-      // 3 Rows inside shelf
-      const rows = shelf.rows || [];
-      for (let r = 0; r < 3; r++) {
-        const ry = shelfY + 10 + r * 62;
-        // Shelf wooden plank
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(sx + 6, ry + 48, shelfW - 12, 8);
-        ctx.fillStyle = '#111827';
-        ctx.fillRect(sx + 8, ry, shelfW - 16, 48);
-
-        const rowData = rows[r];
-        if (!rowData) {
-          ctx.fillStyle = '#475569';
-          ctx.font = '10px "Inter", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(`Row ${r + 1}: Empty Slot`, sx + shelfW / 2, ry + 28);
-          continue;
-        }
-
-        // Project label across top of row
-        ctx.fillStyle = '#e2e8f0';
-        ctx.font = 'bold 9px "Inter", sans-serif';
-        ctx.textAlign = 'left';
-        const pName = rowData.projectTitle.length > 22 ? rowData.projectTitle.slice(0, 21) + '…' : rowData.projectTitle;
-        ctx.fillText(`${r + 1}. ${pName}`, sx + 12, ry + 12);
-
-        // 3 Clickable Pixel Objects on the shelf row!
-        const objs = rowData.objects || [];
-        const objSpecs = [
-          { icon: '📦', label: 'Project', color: '#0284c7', border: '#38bdf8' },
-          { icon: '🎬', label: 'Demo', color: (objs[1] && objs[1].hasVideo) ? '#be185d' : '#334155', border: '#f472b6' },
-          { icon: '📝', label: 'Notes', color: '#b45309', border: '#fbbf24' }
-        ];
-
-        objs.forEach((obj, oIdx) => {
-          const bx = sx + 14 + oIdx * 57;
-          const by = ry + 17;
-          const bw = 50, bh = 28;
-          const spec = objSpecs[oIdx];
-          const hbId = `${rowData.id}-${obj.objectType}`;
-          const isHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === hbId;
-
-          ctx.fillStyle = spec.color;
-          ctx.fillRect(bx, by, bw, bh);
-          ctx.strokeStyle = isHovered ? '#ffffff' : spec.border;
-          ctx.lineWidth = isHovered ? 2 : 1;
-          ctx.strokeRect(bx, by, bw, bh);
-
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#ffffff';
-          ctx.font = '11px sans-serif';
-          ctx.fillText(spec.icon, bx + bw / 2, by + 13);
-          ctx.font = 'bold 8px "Inter", sans-serif';
-          ctx.fillText(spec.label, bx + bw / 2, by + 24);
-
-          this.registerHitbox(
-            [{ x: bx, y: by }, { x: bx + bw, y: by + bh }],
-            {
-              kind: obj.objectType,
-              id: hbId,
-              title: `${spec.icon} ${obj.label}: ${rowData.projectTitle}`,
-              subtitle: `${shelf.name} • Row ${rowData.rowIndex} • Click to inspect`,
-              color: spec.border,
-              data: obj
-            }
-          );
-        });
-      }
-    });
-
-    // Room frame & Banner
-    ctx.strokeStyle = theme;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(ox, oy, rw, rh);
-
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(ox + rw / 2 - 160, oy - 16, 320, 26);
-    ctx.strokeStyle = theme;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(ox + rw / 2 - 160, oy - 16, 320, 26);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 12px "Inter", sans-serif';
-    ctx.fillText(`${room.roomIcon || '🚪'} ${room.name}`, ox + rw / 2, oy + 1);
-  }
-
-  // Bespoke room furniture & atmosphere!
-  drawRoomVibeProps(rt, ox, oy, rw, wallH, floorY, theme) {
-    const ctx = this.ctx;
-
-    if (rt === 'LAB') {
-      // Glowing ML Containment Pod with animated bubbles + Whiteboard + Workstation
-      const podX = ox + 125, podY = oy + 26;
-      ctx.fillStyle = '#0f172a'; ctx.fillRect(podX, podY, 64, 118);
-      ctx.fillStyle = '#064e3b'; ctx.fillRect(podX + 8, podY + 14, 48, 86);
-      ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2; ctx.strokeRect(podX + 8, podY + 14, 48, 86);
-      // Animated rising tensor bubbles
-      for (let b = 0; b < 4; b++) {
-        const by = podY + 90 - ((this.tick * 1.2 + b * 22) % 70);
-        ctx.fillStyle = '#6ee7b7';
-        ctx.beginPath(); ctx.arc(podX + 18 + b * 9, by, 3, 0, Math.PI * 2); ctx.fill();
-      }
-      // Neural Network Whiteboard
-      ctx.fillStyle = '#f8fafc'; ctx.fillRect(ox + 215, oy + 28, 128, 74);
-      ctx.strokeStyle = '#10b981'; ctx.strokeRect(ox + 215, oy + 28, 128, 74);
-      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 9px "Fira Code", monospace'; ctx.textAlign = 'left';
-      ctx.fillText('Loss: 0.014 ↓', ox + 225, oy + 48);
-      ctx.fillText('y = σ(W·x + b)', ox + 225, oy + 64);
-      // Mini neural nodes
-      ctx.fillStyle = '#10b981';
-      for (let i = 0; i < 3; i++) ctx.fillRect(ox + 230 + i * 28, oy + 78, 8, 8);
-      // Lab Desk
-      this.drawPixelDesk(ox + 135, floorY + 75, '#10b981', 'EPOCH 42');
-    } else if (rt === 'SERVER_ROOM') {
-      // Tall 42U Blinking Server Racks + Database Cylinders
-      for (let r = 0; r < 3; r++) {
-        const rx = ox + 120 + r * 54, ry = oy + 22;
-        ctx.fillStyle = '#020617'; ctx.fillRect(rx, ry, 44, 122);
-        ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 1.5; ctx.strokeRect(rx, ry, 44, 122);
-        for (let u = 0; u < 6; u++) {
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(rx + 4, ry + 8 + u * 18, 36, 12);
-          ctx.fillStyle = ((this.tick + r * 7 + u * 3) % 24 < 12) ? '#22c55e' : '#38bdf8';
-          ctx.fillRect(rx + 7, ry + 12 + u * 18, 5, 4);
-          ctx.fillStyle = ((this.tick + u * 5) % 30 < 8) ? '#ef4444' : '#fbbf24';
-          ctx.fillRect(rx + 15, ry + 12 + u * 18, 5, 4);
-        }
-      }
-      // Database Status Wall Monitor
-      ctx.fillStyle = '#020617'; ctx.fillRect(ox + 295, oy + 28, 105, 62);
-      ctx.strokeStyle = '#38bdf8'; ctx.strokeRect(ox + 295, oy + 28, 105, 62);
-      ctx.fillStyle = '#22c55e'; ctx.font = 'bold 9px "Fira Code", monospace'; ctx.textAlign = 'left';
-      ctx.fillText('PGSQL: PRIMARY', ox + 303, oy + 48);
-      ctx.fillText('200 OK • 4.2ms', ox + 303, oy + 66);
-      this.drawPixelDesk(ox + 135, floorY + 75, '#38bdf8', 'SELECT *');
-    } else if (rt === 'STUDIO' || rt === 'CREATIVE_ROOM') {
-      // Painter's Easel + Color Swatch Wall + Neon Sign
-      if (rt === 'STUDIO') {
-        ctx.fillStyle = '#0f172a'; ctx.fillRect(ox + 130, oy + 26, 95, 34);
-        ctx.strokeStyle = '#ec4899'; ctx.strokeRect(ox + 130, oy + 26, 95, 34);
-        ctx.fillStyle = '#f472b6'; ctx.font = 'bold 14px "Fira Code", monospace'; ctx.textAlign = 'center';
-        ctx.fillText('<UI / UX>', ox + 177, oy + 48);
-        // Color swatch strip
-        ['#ec4899', '#8b5cf6', '#38bdf8', '#fbbf24', '#22c55e'].forEach((c, i) => {
-          ctx.fillStyle = c; ctx.fillRect(ox + 245 + i * 24, oy + 32, 18, 28);
-        });
-      }
-      // Artist Easel on floor
-      const ex = ox + 110, ey = floorY + 30;
-      ctx.fillStyle = '#b45309'; ctx.fillRect(ex + 18, ey, 6, 62); ctx.fillRect(ex + 4, ey + 42, 34, 5);
-      ctx.fillStyle = '#f8fafc'; ctx.fillRect(ex + 6, ey + 6, 30, 32);
-      ctx.fillStyle = '#ec4899'; ctx.fillRect(ex + 11, ey + 12, 12, 10);
-      ctx.fillStyle = '#38bdf8'; ctx.fillRect(ex + 18, ey + 20, 12, 10);
-      this.drawPixelDesk(ox + 155, floorY + 75, '#ec4899', 'FIGMA/CSS');
+    // 2) Live 28-Day Streak Wall Frame (in Lab & Server scenes) OR Clickable Posters/Postcards (in Design scene)
+    if (assetKey !== 'room_design') {
+      this.drawStreakWallOverlay(this.ix(682), this.iy(66), 92, 70, res ? res.streakGrid : null);
     } else {
-      // Generic specialized tech bench & wall screen tailored to room's accent color
-      ctx.fillStyle = '#0f172a'; ctx.fillRect(ox + 130, oy + 28, 145, 72);
-      ctx.strokeStyle = theme; ctx.lineWidth = 2; ctx.strokeRect(ox + 130, oy + 28, 145, 72);
-      ctx.fillStyle = theme; ctx.font = 'bold 10px "Fira Code", monospace'; ctx.textAlign = 'left';
-      ctx.fillText(`${room.roomIcon || '⚙️'} ${room.name.slice(0, 16)}`, ox + 140, oy + 52);
-      ctx.fillStyle = '#94a3b8'; ctx.font = '9px "Fira Code", monospace';
-      ctx.fillText('STATUS: ACTIVE WORK', ox + 140, oy + 72);
-      this.drawPixelDesk(ox + 135, floorY + 75, theme, 'TERMINAL');
+      const visuals = room.visualWorks || [];
+      const wallSlots = [
+        { px: 416, py: 66, w: 108, h: 78 },  // Swatch/palette board
+        { px: 540, py: 48, w: 140, h: 104 }, // Left posters/postcards cluster
+        { px: 704, py: 48, w: 124, h: 104 }, // Right posters/postcards cluster
+        { px: 534, py: 152, w: 136, h: 66 }  // Shelf postcards & miniatures
+      ];
+      visuals.forEach((vis, idx) => {
+        const sl = wallSlots[idx % wallSlots.length];
+        const vx = this.ix(sl.px), vy = this.iy(sl.py);
+        const pal = vis.paletteColors || ['#0f172a', '#f43f5e', '#fbbf24'];
+        const isHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === vis.id;
+
+        ctx.strokeStyle = isHovered ? '#ffffff' : (pal[1] || '#fbbf24');
+        ctx.lineWidth = isHovered ? 2.5 : 1.4;
+        ctx.beginPath(); ctx.roundRect(vx, vy, sl.w, sl.h, 4); ctx.stroke();
+
+        // Compact bottom label for each poster/postcard
+        ctx.fillStyle = 'rgba(9, 13, 24, 0.9)';
+        ctx.beginPath(); ctx.roundRect(vx + 4, vy + sl.h - 17, sl.w - 8, 15, 3); ctx.fill();
+        ctx.textAlign = 'center'; ctx.fillStyle = '#fdf2f8'; ctx.font = '700 8px "Inter", sans-serif';
+        const lbl = `${vis.medium}: ${vis.name}`.slice(0, 20);
+        ctx.fillText(lbl, vx + sl.w / 2, vy + sl.h - 7);
+
+        const vhb = this._t(vx, vy, sl.w, sl.h);
+        this.registerHitbox(vhb.x, vhb.y, vhb.w, vhb.h, {
+          kind: 'VISUAL_WORK',
+          id: vis.id,
+          title: `🖼️ ${vis.medium}: ${vis.name}`,
+          subtitle: `Tool: ${vis.toolUsed} • Click to inspect design artwork`,
+          color: pal[1] || theme,
+          data: vis
+        });
+      });
+    }
+
+    // 3) Busy Animated Resident working at the room workstation desk (clickable for Profile!)
+    const deskCharX = this.ix(264);
+    const deskCharY = this.iy(140);
+    this.drawBusyChibiAtDesk(
+      deskCharX, deskCharY,
+      res ? res.avatarSprite : 'avatar_cyan',
+      res ? res.displayName : 'Resident',
+      res ? res.statusMessage : `Working in ${room.name}`
+    );
+    if (res) {
+      const resHb = this._t(deskCharX - 40, deskCharY - 28, 120, 64);
+      this.registerHitbox(resHb.x, resHb.y, resHb.w, resHb.h, {
+        kind: 'RESIDENT_PROFILE',
+        id: 'resident-avatar-room',
+        title: `👤 ${res.displayName}'s Profile`,
+        subtitle: 'Click person to view CV/GitHub profile, sync repos & add projects',
+        color: '#38bdf8',
+        data: res
+      });
+    }
+
+    // 4) 3-Row Project Shelf mapped cleanly onto the 3 Hexagonal Pedestals!
+    const shelves = room.shelves || [];
+    if (this.activeShelfIndex >= shelves.length) this.activeShelfIndex = 0;
+    const currentShelf = shelves[this.activeShelfIndex];
+    const rows = currentShelf ? (currentShelf.rows || []) : [];
+
+    // Three hexagonal pedestal centers in the 1024x576 room artwork
+    const pedestalXs = [310, 510, 706];
+    const pedestalY = 330;
+
+    pedestalXs.forEach((pedPx, rIdx) => {
+      const cx = this.ix(pedPx);
+      const cy = this.iy(pedestalY);
+      const rowData = rows[rIdx];
+
+      if (!rowData) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.beginPath(); ctx.roundRect(cx - 56, cy + 46, 112, 20, 5); ctx.fill();
+        ctx.textAlign = 'center'; ctx.fillStyle = '#64748b'; ctx.font = '600 9px "Inter", sans-serif';
+        ctx.fillText(`Row ${rIdx + 1}: Empty Slot`, cx, cy + 59);
+        return;
+      }
+
+      const objs = rowData.objects || [];
+      const projObj = objs[0];
+      const demoObj = objs[1];
+      const noteObj = objs[2];
+
+      // Subtle glowing halo above pedestal
+      this.drawGlow(cx, cy - 28, 36, this.hexToRgba(theme, 0.28));
+
+      // PROJECT TITLE ALWAYS DISPLAYED ON TOP OF THE PROJECT BOX (before clicking!)
+      const topTitleW = 186;
+      const topY = cy - 92;
+      const hasLive = projObj && ((projObj.liveUrl && projObj.liveUrl.length > 0) || (projObj.paperUrl && projObj.paperUrl.length > 0));
+      const pTitle = rowData.projectTitle.length > 22 ? rowData.projectTitle.slice(0, 21) + '…' : rowData.projectTitle;
+
+      ctx.fillStyle = 'rgba(9, 13, 24, 0.95)';
+      ctx.beginPath(); ctx.roundRect(cx - topTitleW / 2, topY, topTitleW, 24, 6); ctx.fill();
+      ctx.strokeStyle = theme; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.textAlign = 'center'; ctx.fillStyle = '#f8fafc'; ctx.font = '700 10px "Inter", sans-serif';
+      ctx.fillText(`📦 ${pTitle}`, cx, topY + 15);
+
+      // Click on the pedestal / top title opens Project Box!
+      if (projObj) {
+        const pedHb = this._t(cx - topTitleW / 2, topY, topTitleW, 134);
+        this.registerHitbox(pedHb.x, pedHb.y, pedHb.w, pedHb.h, {
+          kind: 'PROJECT_BOX',
+          id: `${rowData.id}-ped`,
+          title: `📦 ${rowData.projectTitle}`,
+          subtitle: `Shelf Row ${rowData.rowIndex} • Click to open organized Project Box`,
+          color: '#38bdf8',
+          data: projObj
+        });
+      }
+
+      // Status subtitle below pedestal
+      ctx.fillStyle = 'rgba(9, 13, 24, 0.88)';
+      ctx.beginPath(); ctx.roundRect(cx - 72, cy + 44, 144, 18, 4); ctx.fill();
+      ctx.textAlign = 'center'; ctx.fillStyle = hasLive ? '#4ade80' : '#94a3b8';
+      ctx.font = '600 9px "Fira Code", monospace';
+      ctx.fillText(
+        (projObj && projObj.paperUrl ? '📄 Paper Ready' : (projObj && projObj.liveUrl ? '🌐 Live Ready' : `Row ${rowData.rowIndex} Showcase`)),
+        cx, cy + 56
+      );
+
+      // 3 Interactive Slot Objects below each pedestal: [📦 Project] [🎬 Demo] [📝 Notes]
+      const slotsSpec = [
+        { obj: projObj, icon: '📦', label: 'Details', color: '#38bdf8', fill: 'rgba(12, 74, 110, 0.92)' },
+        { obj: demoObj, icon: '🎬', label: 'Demo',    color: (demoObj && demoObj.hasVideo) ? '#ec4899' : '#64748b', fill: (demoObj && demoObj.hasVideo) ? 'rgba(131, 24, 67, 0.92)' : 'rgba(30, 41, 59, 0.9)' },
+        { obj: noteObj, icon: '📝', label: 'Notes',   color: '#fbbf24', fill: 'rgba(120, 53, 15, 0.92)' }
+      ];
+
+      slotsSpec.forEach((sp, sIdx) => {
+        if (!sp.obj) return;
+        const bx = cx - 87 + sIdx * 60;
+        const by = cy + 68;
+        const bw = 54, bh = 36;
+        const hbId = `${rowData.id}-${sp.obj.objectType}`;
+        const isHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === hbId;
+
+        ctx.fillStyle = sp.fill;
+        ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 5); ctx.fill();
+        ctx.strokeStyle = isHovered ? '#ffffff' : sp.color;
+        ctx.lineWidth = isHovered ? 2.2 : 1.4;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '12px sans-serif';
+        ctx.fillText(sp.icon, bx + bw / 2, by + 15);
+        ctx.font = '700 9px "Inter", sans-serif';
+        ctx.fillText(sp.label, bx + bw / 2, by + 29);
+
+        const ohb = this._t(bx, by, bw, bh);
+        this.registerHitbox(ohb.x, ohb.y, ohb.w, ohb.h, {
+          kind: sp.obj.objectType,
+          id: hbId,
+          title: `${sp.icon} ${sp.obj.label}: ${rowData.projectTitle}`,
+          subtitle: `${currentShelf.name} • Row ${rowData.rowIndex} • Click to inspect`,
+          color: sp.color,
+          data: sp.obj
+        });
+      });
+    });
+
+    // 5) Shelf Switcher Pill Bar when room has >1 shelf (>3 projects!)
+    if (shelves.length > 0) {
+      const pillY = this.iy(494);
+      const totalBarW = shelves.length * 108 + (shelves.length - 1) * 10;
+      const startX = -totalBarW / 2;
+
+      shelves.forEach((sh, idx) => {
+        const px = startX + idx * 118;
+        const active = idx === this.activeShelfIndex;
+        const hbId = `switch-shelf-${idx}`;
+        const isHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === hbId;
+
+        ctx.fillStyle = active ? 'rgba(14, 116, 144, 0.94)' : 'rgba(9, 13, 24, 0.92)';
+        ctx.beginPath(); ctx.roundRect(px, pillY, 108, 24, 6); ctx.fill();
+        ctx.strokeStyle = active ? '#fbbf24' : (isHovered ? '#ffffff' : theme);
+        ctx.lineWidth = active ? 2 : 1.3;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = active ? '#fef08a' : '#e2e8f0';
+        ctx.font = '700 10px "Inter", sans-serif';
+        ctx.fillText(`📚 Shelf ${idx + 1} (${(sh.rows || []).length}/3)`, px + 54, pillY + 16);
+
+        const shHb = this._t(px, pillY, 108, 24);
+        this.registerHitbox(shHb.x, shHb.y, shHb.w, shHb.h, {
+          kind: 'SWITCH_SHELF',
+          shelfIndex: idx,
+          id: hbId,
+          title: `📚 View ${sh.name}`,
+          subtitle: `${(sh.rows || []).length} project(s) on this shelf`,
+          color: theme
+        });
+      });
+    }
+
+    // Room Header Sign
+    const title = `${room.roomIcon || '🚪'} ${room.name}`;
+    ctx.font = '700 12px "Inter", sans-serif';
+    const tw = Math.max(200, ctx.measureText(title).width + 28);
+    ctx.fillStyle = 'rgba(9, 13, 24, 0.92)';
+    ctx.beginPath(); ctx.roundRect(-tw / 2, this.iy(6), tw, 22, 6); ctx.fill();
+    ctx.strokeStyle = theme; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillStyle = '#f8fafc';
+    ctx.fillText(title, 0, this.iy(21));
+  }
+
+  // ============================================================================
+  // OVERLAY HELPERS (Live Streaks, Busy Resident, Walkers, Speech Bubbles)
+  // ============================================================================
+  drawStreakWallOverlay(x, y, w, h, streakGrid) {
+    const ctx = this.ctx;
+    ctx.fillStyle = '#070b14';
+    ctx.fillRect(x, y, w, h);
+    const grid = (streakGrid && streakGrid.length) ? streakGrid : [2,3,4,2,3,4,3, 3,4,4,2,3,4,4, 4,3,2,4,4,3,4, 2,4,4,3,4,4,4];
+    const greens = ['#1e293b', '#14532d', '#15803d', '#22c55e', '#4ade80'];
+    const cw = (w - 12) / 7;
+    const ch = (h - 12) / 4;
+    for (let i = 0; i < 28; i++) {
+      const col = i % 7, row = Math.floor(i / 7);
+      ctx.fillStyle = greens[grid[i] % 5];
+      ctx.fillRect(x + 6 + col * cw + 1, y + 6 + row * ch + 1, cw - 2, ch - 2);
     }
   }
 
-  drawPixelDesk(x, y, glowColor, screenLabel) {
+  drawBusyChibiAtDesk(x, y, avatarSprite, name, speech) {
     const ctx = this.ctx;
-    // Desk surface
-    ctx.fillStyle = '#92400e'; ctx.fillRect(x, y + 18, 96, 18);
-    ctx.fillStyle = '#78350f'; ctx.fillRect(x + 6, y + 36, 8, 22); ctx.fillRect(x + 82, y + 36, 8, 22);
-    // Dual Monitors
-    ctx.fillStyle = '#0f172a'; ctx.fillRect(x + 12, y - 14, 34, 26); ctx.fillRect(x + 50, y - 14, 34, 26);
-    ctx.fillStyle = glowColor; ctx.fillRect(x + 15, y - 11, 28, 20); ctx.fillRect(x + 53, y - 11, 28, 20);
-    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 6px "Fira Code", monospace'; ctx.textAlign = 'center';
-    ctx.fillText(screenLabel, x + 29, y + 2);
-  }
+    let shirt = '#1d4ed8';
+    if (avatarSprite && avatarSprite.includes('pink')) shirt = '#db2777';
+    if (avatarSprite && avatarSprite.includes('cyan')) shirt = '#0284c7';
+    if (avatarSprite && avatarSprite.includes('yellow')) shirt = '#ca8a04';
+    if (avatarSprite && avatarSprite.includes('red')) shirt = '#dc2626';
+    if (avatarSprite && avatarSprite.includes('green')) shirt = '#16a34a';
+    if (avatarSprite && avatarSprite.includes('purple')) shirt = '#7e22ce';
 
-  drawPixelWindow(x, y, w, h) {
-    const ctx = this.ctx;
-    ctx.fillStyle = '#475569'; ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
-    ctx.fillStyle = '#090d16'; ctx.fillRect(x, y, w, h);
-    // Distant skyline silhouettes inside window
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(x + 8, y + 28, 16, h - 28);
-    ctx.fillRect(x + 30, y + 18, 22, h - 18);
-    ctx.fillRect(x + 58, y + 34, 24, h - 34);
-    ctx.fillStyle = '#fde68a';
-    ctx.fillRect(x + 36, y + 26, 4, 4); ctx.fillRect(x + 44, y + 36, 4, 4);
-    ctx.fillRect(x + 64, y + 42, 4, 4);
-    ctx.fillStyle = '#475569'; ctx.fillRect(x + w / 2 - 2, y, 4, h);
-  }
+    const bob = Math.sin(this.tick * 0.2) * 1.4;
+    // Crisp chibi seated in desk chair typing
+    ctx.fillStyle = '#090d17'; ctx.fillRect(x, y + bob, 20, 26);
+    ctx.fillStyle = '#3b2314'; ctx.fillRect(x + 2, y + 1 + bob, 16, 8);
+    ctx.fillStyle = '#fde68a'; ctx.fillRect(x + 4, y + 7 + bob, 12, 7);
+    ctx.fillStyle = shirt; ctx.fillRect(x + 2, y + 14 + bob, 16, 11);
 
-  drawPixelSofa(x, y) {
-    const ctx = this.ctx;
-    ctx.fillStyle = '#be185d'; ctx.fillRect(x, y, 96, 36);
-    ctx.fillStyle = '#db2777'; ctx.fillRect(x + 8, y + 12, 80, 22);
-    ctx.fillStyle = '#9d174d'; ctx.fillRect(x, y + 8, 10, 28); ctx.fillRect(x + 86, y + 8, 10, 28);
-  }
-
-  drawPixelCoffeeTable(x, y) {
-    const ctx = this.ctx;
-    ctx.fillStyle = '#b45309'; ctx.fillRect(x, y + 6, 64, 24);
-    ctx.fillStyle = '#78350f'; ctx.fillRect(x + 6, y + 30, 6, 10); ctx.fillRect(x + 52, y + 30, 6, 10);
-    ctx.fillStyle = '#f8fafc'; ctx.fillRect(x + 14, y + 10, 10, 10); // coffee mug
-    ctx.fillStyle = '#38bdf8'; ctx.fillRect(x + 34, y + 9, 18, 12); // laptop
-  }
-
-  drawPixelPlant(x, y) {
-    const ctx = this.ctx;
-    ctx.fillStyle = '#b45309'; ctx.fillRect(x + 6, y + 24, 18, 16);
-    ctx.fillStyle = '#15803d'; ctx.fillRect(x, y + 8, 30, 18);
-    ctx.fillStyle = '#22c55e'; ctx.fillRect(x + 6, y, 18, 14);
-  }
-
-  drawPixelResident(x, y, avatarSprite, busy, name, speech, typingSparks = false) {
-    const ctx = this.ctx;
-    let shirt = '#06b6d4';
-    if (avatarSprite && avatarSprite.includes('pink')) shirt = '#ec4899';
-    if (avatarSprite && avatarSprite.includes('blue')) shirt = '#3b82f6';
-    if (avatarSprite && avatarSprite.includes('yellow')) shirt = '#eab308';
-    if (avatarSprite && avatarSprite.includes('red')) shirt = '#ef4444';
-    if (avatarSprite && avatarSprite.includes('green')) shirt = '#22c55e';
-    if (avatarSprite && avatarSprite.includes('purple')) shirt = '#a855f7';
-
-    const bob = busy ? Math.sin(this.tick * 0.16) * 2 : 0;
-
-    // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.beginPath(); ctx.ellipse(x + 14, y + 46, 14, 6, 0, 0, Math.PI * 2); ctx.fill();
-    // Hair & Head
-    ctx.fillStyle = '#1e293b'; ctx.fillRect(x + 4, y + bob, 20, 10);
-    ctx.fillStyle = '#fde68a'; ctx.fillRect(x + 6, y + 6 + bob, 16, 12);
-    // Eyes
-    ctx.fillStyle = '#0f172a'; ctx.fillRect(x + 9, y + 11 + bob, 3, 3); ctx.fillRect(x + 16, y + 11 + bob, 3, 3);
-    // Torso
-    ctx.fillStyle = shirt; ctx.fillRect(x + 3, y + 18 + bob, 22, 16);
-    // Animated typing arms
-    const armOffset = busy && (this.tick % 16 < 8) ? -2 : 0;
-    ctx.fillStyle = '#fde68a'; ctx.fillRect(x - 1, y + 20 + armOffset, 5, 10); ctx.fillRect(x + 24, y + 20 - armOffset, 5, 10);
-    // Legs
-    ctx.fillStyle = '#0f172a'; ctx.fillRect(x + 6, y + 34, 7, 11); ctx.fillRect(x + 15, y + 34, 7, 11);
-
-    // Coding sparks if busy at desk
-    if (typingSparks && this.tick % 24 < 12) {
+    // Subtle typing sparks on desk monitors
+    if (this.tick % 20 < 10) {
       ctx.fillStyle = '#fef08a';
-      ctx.fillRect(x - 8, y + 10, 3, 3);
-      ctx.fillRect(x + 32, y + 6, 3, 3);
+      ctx.fillRect(x - 6, y + 8, 3, 3);
+      ctx.fillRect(x + 23, y + 6, 3, 3);
     }
 
-    // Speech bubble showing resident is busy!
     if (speech) {
-      ctx.font = '11px "Inter", sans-serif';
-      const label = `${name}: "${speech}"`;
-      const tw = Math.min(260, ctx.measureText(label).width + 18);
-      const bx = x + 14 - tw / 2;
-      const by = y - 34;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.roundRect(bx, by, tw, 24, 6); ctx.fill(); ctx.stroke();
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillText(label.length > 38 ? label.slice(0, 37) + '…' : label, x + 14, by + 16);
+      this.drawSpeechBubble(x + 10, y - 24, `${name}: "${speech}"`, '#38bdf8');
     }
   }
 
-  drawFloatingTag(x, y, title, subtitle, accentColor, highlighted) {
+  drawSpeechBubble(cx, y, text, borderColor) {
     const ctx = this.ctx;
-    ctx.font = '600 11px "Fira Code", monospace';
-    const w1 = ctx.measureText(title).width;
-    ctx.font = '10px "Fira Code", monospace';
-    const w2 = subtitle ? ctx.measureText(subtitle).width : 0;
-    const bw = Math.max(w1, w2) + 16;
-    const bh = subtitle ? 34 : 22;
+    ctx.font = '600 10px "Inter", sans-serif';
+    const trimmed = text.length > 36 ? text.slice(0, 35) + '…' : text;
+    const tw = ctx.measureText(trimmed).width + 16;
+    const bx = cx - tw / 2;
 
-    ctx.fillStyle = highlighted ? 'rgba(15, 23, 42, 0.98)' : 'rgba(10, 15, 28, 0.88)';
-    ctx.strokeStyle = highlighted ? '#ffffff' : accentColor;
-    ctx.lineWidth = highlighted ? 2 : 1.2;
-    ctx.beginPath();
-    ctx.roundRect(x - bw / 2, y - bh, bw, bh, 5);
-    ctx.fill();
-    ctx.stroke();
+    ctx.fillStyle = 'rgba(9, 13, 24, 0.93)';
+    ctx.beginPath(); ctx.roundRect(bx, y, tw, 22, 6); ctx.fill();
+    ctx.strokeStyle = borderColor; ctx.lineWidth = 1.2; ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '600 11px "Fira Code", monospace';
-    ctx.fillText(title, x, y - bh + 14);
-
-    if (subtitle) {
-      ctx.fillStyle = accentColor;
-      ctx.font = '10px "Fira Code", monospace';
-      ctx.fillText(subtitle, x, y - bh + 27);
-    }
+    ctx.fillText(trimmed, cx, y + 14);
   }
 
-  shadeHex(hex, percent) {
-    if (!hex || !hex.startsWith('#')) return '#334155';
-    let num = parseInt(hex.slice(1), 16);
-    let r = Math.min(255, Math.max(0, (num >> 16) + percent));
-    let g = Math.min(255, Math.max(0, ((num >> 8) & 0x00FF) + percent));
-    let b = Math.min(255, Math.max(0, (num & 0x0000FF) + percent));
-    return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+  drawTinyWalker(x, y, shirt) {
+    const ctx = this.ctx;
+    const step = Math.sin(this.tick * 0.25 + x) * 1.2;
+    ctx.fillStyle = '#090d17'; ctx.fillRect(x - 1, y - 1 + step, 9, 13);
+    ctx.fillStyle = '#fde68a'; ctx.fillRect(x + 1, y + step, 5, 4);
+    ctx.fillStyle = shirt; ctx.fillRect(x, y + 4 + step, 7, 6);
+  }
+
+  hexToRgba(hex, alpha) {
+    if (!hex || !hex.startsWith('#')) return `rgba(56, 189, 248, ${alpha})`;
+    const num = parseInt(hex.slice(1), 16);
+    return `rgba(${num >> 16}, ${(num >> 8) & 0xFF}, ${num & 0xFF}, ${alpha})`;
   }
 }
 

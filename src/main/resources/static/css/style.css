@@ -121,6 +121,27 @@ html, body {
 .hud-btn.gold:hover { background: #b45309; color: #fff; }
 .hud-btn.green { border-color: #22c55e; color: #bbf7d0; }
 .hud-btn.green:hover { background: #15803d; color: #fff; }
+.hud-btn.danger { border-color: #ef4444; color: #fecaca; }
+.hud-btn.danger:hover { background: #b91c1c; color: #fff; }
+
+.auth-cluster {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 8px;
+  border-left: 1px solid #334155;
+  flex-wrap: wrap;
+}
+
+.auth-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: #fde68a;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid #475569;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
 
 /* Side Inspector Panel (changes contextually for City, Neighborhood, Apartment, Room) */
 .side-inspector {
@@ -140,6 +161,13 @@ html, body {
   overflow: hidden;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
   pointer-events: auto;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.side-inspector.collapsed {
+  transform: translateX(420px);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .inspector-header {
@@ -296,9 +324,9 @@ html, body {
 .modal-overlay.active { display: flex; }
 
 .modal-box {
-  width: 680px;
+  width: 780px;
   max-width: 94vw;
-  max-height: 88vh;
+  max-height: 90vh;
   background: #0f172a;
   border: 2px solid #38bdf8;
   border-radius: 10px;
@@ -306,6 +334,97 @@ html, body {
   flex-direction: column;
   overflow: hidden;
   box-shadow: 0 0 32px rgba(56, 189, 248, 0.35);
+}
+
+/* Section-Wise Organized Project Box Modal Layout */
+.proj-section-card {
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.proj-section-card.sec-about { border-left: 4px solid #38bdf8; }
+.proj-section-card.sec-demo { border-left: 4px solid #ec4899; }
+.proj-section-card.sec-links { border-left: 4px solid #22c55e; }
+
+.proj-section-heading {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #7dd3fc;
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.proj-subblock {
+  background: #070d1b;
+  border: 1px solid #1e293b;
+  border-radius: 7px;
+  padding: 10px 12px;
+  margin-top: 10px;
+}
+.proj-subblock-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin-bottom: 5px;
+}
+
+.proj-demo-banner {
+  border-radius: 8px;
+  padding: 18px 20px;
+  margin: 8px 0 10px;
+  border: 1px solid rgba(255,255,255,0.18);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Center Welcome Notification Popup */
+.center-popup-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.82);
+  backdrop-filter: blur(6px);
+  z-index: 160;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.center-popup-overlay.active { display: flex; }
+.center-popup-card {
+  width: 540px;
+  max-width: 95vw;
+  background: linear-gradient(160deg, #0f172a 0%, #172554 100%);
+  border: 2px solid #fbbf24;
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: 0 0 42px rgba(251, 191, 36, 0.35);
+  text-align: center;
+  animation: popIn 0.22s ease-out;
+}
+@keyframes popIn {
+  from { transform: scale(0.92); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.tab-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #334155;
+  padding-bottom: 8px;
+  flex-wrap: wrap;
 }
 
 .modal-header {
