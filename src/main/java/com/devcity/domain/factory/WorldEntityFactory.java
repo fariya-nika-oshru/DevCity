@@ -10,8 +10,8 @@ import com.devcity.domain.strategy.StackDrivenLayoutStrategy;
 import java.util.List;
 
 /**
- * Factory for instantiating Skill-Shaped Developer Homes.
- * Uses SkillShapedLayoutStrategy so rooms physically mirror the developer's real tech stack.
+ * Factory for instantiating Skill-Shaped Developer Apartments.
+ * Creates one room for each kind of work the resident has done.
  */
 public class WorldEntityFactory {
 
@@ -26,7 +26,7 @@ public class WorldEntityFactory {
         String facade = "building_" + level.name().toLowerCase();
         HomeComposite home = new HomeComposite(
                 "home-" + developer.getId(),
-                developer.getDisplayName() + "'s " + level.getTitle(),
+                developer.getDisplayName() + "'s Apartment",
                 developer,
                 developer.getHomeAddress(),
                 developer.getX(),
@@ -43,8 +43,7 @@ public class WorldEntityFactory {
                     "room-" + developer.getId() + "-" + rt.name().toLowerCase(),
                     i,
                     developer.getProjects(),
-                    developer.getMedals(),
-                    developer.getOwnedCosmetics()
+                    developer.getVisualWorks()
             );
             home.addRoom(room);
         }

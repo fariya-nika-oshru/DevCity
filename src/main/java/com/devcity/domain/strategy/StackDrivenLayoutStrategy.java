@@ -2,75 +2,60 @@ package com.devcity.domain.strategy;
 
 import com.devcity.domain.model.CityDistrict;
 import com.devcity.domain.model.Developer;
-import com.devcity.domain.model.DeveloperLevel;
 import com.devcity.domain.model.ProjectDossier;
 import com.devcity.domain.model.RoomType;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
- * Ranks RoomTypes by the developer's actual project portfolio frequency and district specialty,
- * capped by the room allowance of their unlocked DeveloperLevel (Studio=1, Apartment=2, Townhouse=4, House=5+).
+ * Strategy Pattern: Skill-Shaped Home Layout Strategy.
+ * Each resident's apartment gets ONE room for EACH kind of work they have done
+ * (e.g., ML -> Lab, Frontend -> Artistic Studio, Design -> Creative Room,
+ * Database/Server -> Server Room, plus specialized rooms for all other CS fields).
  */
 public class StackDrivenLayoutStrategy implements SkillShapedLayoutStrategy {
 
     @Override
     public List<RoomType> determineRoomBlueprint(Developer developer) {
-        Map<RoomType, Integer> weightMap = new EnumMap<>(RoomType.class);
+        LinkedHashSet<RoomType> rooms = new LinkedHashSet<>();
 
-        // Weight rooms by actual projects
+        // Always start with the resident's primary neighborhood specialty room
+        rooms.add(getDistrictPrimaryRoom(developer.getDistrict()));
+
+        // Add one room for every distinct kind of project work they have done
         if (developer.getProjects() != null) {
             for (ProjectDossier project : developer.getProjects()) {
-                RoomType cat = project.getRoomCategory();
-                if (cat != null && cat != RoomType.TROPHY_HALL) {
-                    weightMap.merge(cat, project.isFeatured() ? 3 : 2, Integer::sum);
+                if (project.getRoomCategory() != null) {
+                    rooms.add(project.getRoomCategory());
                 }
             }
         }
 
-        // District affinity tie-breaker so neighborhood reflects core identity
-        RoomType districtDefault = getDistrictPrimaryRoom(developer.getDistrict());
-        weightMap.merge(districtDefault, 1, Integer::sum);
-
-        // Sort room types descending by skill weight
-        List<RoomType> rankedRooms = weightMap.entrySet().stream()
-                .sorted(Map.Entry.<RoomType, Integer>comparingByValue().reversed())
-                .map(Map.Entry::getKey)
-                .collect(Collectors.toList());
-
-        int maxRooms = developer.getLevel() != null ? developer.getLevel().getMaxRooms() : 1;
-        List<RoomType> selected = new ArrayList<>();
-
-        for (RoomType rt : rankedRooms) {
-            if (selected.size() >= Math.max(1, maxRooms - (developer.getLevel() == DeveloperLevel.HOUSE ? 1 : 0))) {
-                break;
-            }
-            selected.add(rt);
+        // If the resident has visual works (posters/postcards), ensure they have a Creative Design Room
+        if (developer.getVisualWorks() != null && !developer.getVisualWorks().isEmpty()) {
+            rooms.add(RoomType.CREATIVE_ROOM);
         }
 
-        // House or Townhouse with medals gets the Trophy & Streak Hall
-        if (developer.getLevel() == DeveloperLevel.HOUSE || (developer.getLevel() == DeveloperLevel.TOWNHOUSE && selected.size() < maxRooms)) {
-            if (!selected.contains(RoomType.TROPHY_HALL)) {
-                selected.add(RoomType.TROPHY_HALL);
-            }
-        }
-
-        if (selected.isEmpty()) {
-            selected.add(districtDefault);
-        }
-        return selected;
+        return new ArrayList<>(rooms);
     }
 
     private RoomType getDistrictPrimaryRoom(CityDistrict district) {
         if (district == null) return RoomType.SERVER_ROOM;
         switch (district) {
-            case AI_STREET: return RoomType.LAB;
-            case CP_STREET: return RoomType.DOJO;
-            case WEB_STREET: return RoomType.STUDIO;
-            case SECURITY_ALLEY: return RoomType.VAULT;
-            case SYSTEMS_AVE:
-            default: return RoomType.SERVER_ROOM;
+            case AI_ML: return RoomType.LAB;
+            case RESEARCH: return RoomType.RESEARCH_STUDY;
+            case COMPETITIVE_PROGRAMMING: return RoomType.DOJO;
+            case FRONTEND: return RoomType.STUDIO;
+            case BACKEND:
+            case DATA_DB: return RoomType.SERVER_ROOM;
+            case DESIGN: return RoomType.CREATIVE_ROOM;
+            case MOBILE: return RoomType.MOBILE_LOUNGE;
+            case GAME_DEV: return RoomType.GAME_WORKSHOP;
+            case DEVOPS_CLOUD: return RoomType.GARAGE;
+            case CYBERSECURITY: return RoomType.VAULT;
+            case EMBEDDED_IOT: return RoomType.HARDWARE_BENCH;
+            case OPEN_SOURCE:
+            default: return RoomType.COMMONS;
         }
     }
 }
