@@ -4,9 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Core Developer Citizen entity in DevCity.
- * Includes neighborhood clustering, privacy preference, streak heatmap,
- * coins (cosmetic/social), and mentor reputation.
+ * Core Resident entity in DevCity.
+ * Owns an apartment in a neighborhood matching their skills, with one room per kind of work done.
  */
 public class Developer {
     private String id;
@@ -21,6 +20,7 @@ public class Developer {
     private ScoreBreakdown scoreBreakdown;
     private List<SkillMedal> medals;
     private List<ProjectDossier> projects;
+    private List<VisualWorkItem> visualWorks; // Posters & postcards for Creative Design rooms
     private List<String> ownedCosmetics;
     private List<Integer> streakGrid;
     private int currentStreakDays;
@@ -29,17 +29,18 @@ public class Developer {
     private int coins;
     private int reputation;
     private String homeAddress;
-    private int x;
+    private int x; // Building grid coordinate inside neighborhood
     private int y;
     private String statusMessage;
 
     public Developer() {
         this.medals = new ArrayList<>();
         this.projects = new ArrayList<>();
+        this.visualWorks = new ArrayList<>();
         this.ownedCosmetics = new ArrayList<>();
         this.streakGrid = new ArrayList<>();
         this.level = DeveloperLevel.STUDIO;
-        this.district = CityDistrict.WEB_STREET;
+        this.district = CityDistrict.FRONTEND;
         this.privacy = ApartmentPrivacy.PUBLIC;
     }
 
@@ -103,6 +104,9 @@ public class Developer {
 
     public List<ProjectDossier> getProjects() { return projects; }
     public void setProjects(List<ProjectDossier> projects) { this.projects = projects; }
+
+    public List<VisualWorkItem> getVisualWorks() { return visualWorks; }
+    public void setVisualWorks(List<VisualWorkItem> visualWorks) { this.visualWorks = visualWorks; }
 
     public List<String> getOwnedCosmetics() { return ownedCosmetics; }
     public void setOwnedCosmetics(List<String> ownedCosmetics) { this.ownedCosmetics = ownedCosmetics; }

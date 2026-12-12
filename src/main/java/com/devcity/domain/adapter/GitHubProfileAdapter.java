@@ -8,8 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Adapter Pattern: Adapts raw external GitHub data structures into
- * clean domain entities (Developer, ProjectDossier, and Skill-Shaped RoomType).
+ * Adapter Pattern: Ready for later phases when importing live GitHub profiles.
  */
 public class GitHubProfileAdapter {
 
@@ -22,10 +21,10 @@ public class GitHubProfileAdapter {
         dev.setAvatarSprite("avatar_blue");
         dev.setPrimaryRole("Software Engineer");
         dev.setLevel(DeveloperLevel.STUDIO);
-        dev.setDistrict(CityDistrict.WEB_STREET);
+        dev.setDistrict(CityDistrict.FRONTEND);
         dev.setPrivacy(ApartmentPrivacy.PUBLIC);
-        dev.setHomeAddress("101 Web Street");
-        dev.setStatusMessage("Exploring DevCity & building open world ideas!");
+        dev.setHomeAddress("101 Front-end District");
+        dev.setStatusMessage("Exploring DevCity!");
 
         List<ProjectDossier> projects = new ArrayList<>();
         if (raw.repositories != null) {
@@ -51,7 +50,8 @@ public class GitHubProfileAdapter {
                .title(name)
                .summary(desc != null ? desc : "A software system.")
                .purpose("Streamline developer productivity and showcase modular engineering.")
-               .architectureNotes("Built with layered modular design and clean encapsulation.")
+               .ownerContribution("Authored core modules, architecture, and test suite.")
+               .architectureNotes("Built with layered modular design.")
                .platform("Cross-Platform / Cloud")
                .status(ProjectStatus.ACTIVE)
                .role("Creator & Lead Architect")
@@ -61,17 +61,12 @@ public class GitHubProfileAdapter {
                .addTool(language);
 
         if ("Java".equalsIgnoreCase(language)) {
-            builder.tools(Arrays.asList("Java 17", "Spring Boot", "Maven", "JUnit 5"));
+            builder.tools(Arrays.asList("Java 17", "Spring Boot", "Maven"));
             builder.addPattern("Composite").addPattern("Strategy").addPattern("Builder");
-        } else if ("Rust".equalsIgnoreCase(language)) {
-            builder.tools(Arrays.asList("Rust", "Cargo", "Bevy Engine", "Tokio"));
-            builder.addPattern("Entity-Component-System (ECS)").addPattern("Adapter");
         } else if ("Python".equalsIgnoreCase(language)) {
-            builder.tools(Arrays.asList("Python 3", "PyTorch", "FastAPI", "NumPy"));
-            builder.addPattern("Factory").addPattern("Strategy");
+            builder.tools(Arrays.asList("Python 3", "PyTorch", "FastAPI"));
         } else if ("TypeScript".equalsIgnoreCase(language) || "JavaScript".equalsIgnoreCase(language)) {
-            builder.tools(Arrays.asList("TypeScript", "React", "Vite", "TailwindCSS"));
-            builder.addPattern("Observer").addPattern("Composite");
+            builder.tools(Arrays.asList("TypeScript", "React", "Canvas 2D"));
         }
 
         return builder.build();
@@ -81,14 +76,22 @@ public class GitHubProfileAdapter {
         String text = ((language != null ? language : "") + " " + (description != null ? description : "")).toLowerCase();
         if (text.contains("react") || text.contains("vue") || text.contains("css") || text.contains("ui") || text.contains("frontend")) {
             return RoomType.STUDIO;
-        } else if (text.contains("ai") || text.contains("ml") || text.contains("data") || text.contains("model") || text.contains("vision")) {
+        } else if (text.contains("ai") || text.contains("ml") || text.contains("model") || text.contains("vision")) {
             return RoomType.LAB;
-        } else if (text.contains("ctf") || text.contains("security") || text.contains("crypto") || text.contains("exploit")) {
+        } else if (text.contains("figma") || text.contains("design") || text.contains("poster")) {
+            return RoomType.CREATIVE_ROOM;
+        } else if (text.contains("ctf") || text.contains("security") || text.contains("crypto")) {
             return RoomType.VAULT;
-        } else if (text.contains("algorithm") || text.contains("leetcode") || text.contains("competitive") || text.contains("cp")) {
+        } else if (text.contains("algorithm") || text.contains("cp")) {
             return RoomType.DOJO;
-        } else if (text.contains("docker") || text.contains("k8s") || text.contains("devops") || text.contains("ci") || text.contains("cloud")) {
+        } else if (text.contains("docker") || text.contains("k8s") || text.contains("devops") || text.contains("cloud")) {
             return RoomType.GARAGE;
+        } else if (text.contains("game") || text.contains("unity") || text.contains("shader")) {
+            return RoomType.GAME_WORKSHOP;
+        } else if (text.contains("flutter") || text.contains("android") || text.contains("ios")) {
+            return RoomType.MOBILE_LOUNGE;
+        } else if (text.contains("iot") || text.contains("embedded") || text.contains("robot")) {
+            return RoomType.HARDWARE_BENCH;
         }
         return RoomType.SERVER_ROOM;
     }

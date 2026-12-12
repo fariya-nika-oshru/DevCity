@@ -4,22 +4,28 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Comprehensive portfolio artifact storing source code snippets, visual demos,
- * prototypes, guidelines, and live links.
+ * Project held in one row of a room shelf.
+ * Each shelf row exposes 3 clickable objects:
+ * 1) Project Box (platform description [editable], owner contribution, GitHub link, optional live website link)
+ * 2) Demo Box (video explaining how the project works, if available)
+ * 3) Owner's Notes (owner's own explanation; slot type can be repurposed later)
  */
 public class ProjectDossier {
     private String id;
     private String title;
     private String summary;
     private String purpose;
+    private String ownerContribution;
     private String architectureNotes;
     private String platform;
     private ProjectStatus status;
     private String developerRole;
     private List<String> toolsAndTech;
     private String repositoryUrl;
-    private String demoUrl;
-    private String demoVideoUrl;
+    private String demoUrl;        // Live website link (optional)
+    private String demoVideoUrl;   // YouTube / Google Drive demo video (optional)
+    private String ownerNotes;     // Slot 3 content
+    private String noteSlotType;   // e.g., "OWNER_NOTES", "ARCHITECTURE_DECISIONS", "BENCHMARKS", "LESSONS_LEARNED"
     private String prototypeUrl;
     private String guidelinesUrl;
     private String sourceCodeSnippet;
@@ -33,17 +39,20 @@ public class ProjectDossier {
     public ProjectDossier() {
         this.toolsAndTech = new ArrayList<>();
         this.designPatternsUsed = new ArrayList<>();
+        this.noteSlotType = "OWNER_NOTES";
     }
 
-    public ProjectDossier(String id, String title, String summary, String purpose, String architectureNotes,
-                          String platform, ProjectStatus status, String developerRole, List<String> toolsAndTech,
-                          String repositoryUrl, String demoUrl, String demoVideoUrl, String prototypeUrl,
-                          String guidelinesUrl, String sourceCodeSnippet, RoomType roomCategory, int stars, int forks,
+    public ProjectDossier(String id, String title, String summary, String purpose, String ownerContribution,
+                          String architectureNotes, String platform, ProjectStatus status, String developerRole,
+                          List<String> toolsAndTech, String repositoryUrl, String demoUrl, String demoVideoUrl,
+                          String ownerNotes, String noteSlotType, String prototypeUrl, String guidelinesUrl,
+                          String sourceCodeSnippet, RoomType roomCategory, int stars, int forks,
                           int testCoveragePercent, boolean isFeatured, List<String> designPatternsUsed) {
         this.id = id;
         this.title = title;
         this.summary = summary;
         this.purpose = purpose;
+        this.ownerContribution = ownerContribution;
         this.architectureNotes = architectureNotes;
         this.platform = platform;
         this.status = status;
@@ -52,6 +61,8 @@ public class ProjectDossier {
         this.repositoryUrl = repositoryUrl;
         this.demoUrl = demoUrl;
         this.demoVideoUrl = demoVideoUrl;
+        this.ownerNotes = ownerNotes;
+        this.noteSlotType = noteSlotType != null ? noteSlotType : "OWNER_NOTES";
         this.prototypeUrl = prototypeUrl;
         this.guidelinesUrl = guidelinesUrl;
         this.sourceCodeSnippet = sourceCodeSnippet;
@@ -74,6 +85,9 @@ public class ProjectDossier {
 
     public String getPurpose() { return purpose; }
     public void setPurpose(String purpose) { this.purpose = purpose; }
+
+    public String getOwnerContribution() { return ownerContribution; }
+    public void setOwnerContribution(String ownerContribution) { this.ownerContribution = ownerContribution; }
 
     public String getArchitectureNotes() { return architectureNotes; }
     public void setArchitectureNotes(String architectureNotes) { this.architectureNotes = architectureNotes; }
@@ -98,6 +112,12 @@ public class ProjectDossier {
 
     public String getDemoVideoUrl() { return demoVideoUrl; }
     public void setDemoVideoUrl(String demoVideoUrl) { this.demoVideoUrl = demoVideoUrl; }
+
+    public String getOwnerNotes() { return ownerNotes; }
+    public void setOwnerNotes(String ownerNotes) { this.ownerNotes = ownerNotes; }
+
+    public String getNoteSlotType() { return noteSlotType; }
+    public void setNoteSlotType(String noteSlotType) { this.noteSlotType = noteSlotType; }
 
     public String getPrototypeUrl() { return prototypeUrl; }
     public void setPrototypeUrl(String prototypeUrl) { this.prototypeUrl = prototypeUrl; }

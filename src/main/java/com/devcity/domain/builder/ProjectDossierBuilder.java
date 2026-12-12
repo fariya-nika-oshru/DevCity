@@ -7,22 +7,26 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Builder Pattern: Assembles a structured ProjectDossier step-by-step
- * including source code snippets, demo videos, prototypes, and guidelines.
+ * Builder Pattern: Assembles a ProjectDossier for a shelf row,
+ * including platform-generated description (editable), owner contribution,
+ * GitHub/live URLs, optional demo video, and customizable Owner's Notes slot.
  */
 public class ProjectDossierBuilder {
     private String id;
     private String title;
     private String summary;
     private String purpose;
+    private String ownerContribution;
     private String architectureNotes;
     private String platform = "Web & Cloud";
     private ProjectStatus status = ProjectStatus.ACTIVE;
-    private String developerRole = "Solo Architect & Lead Developer";
+    private String developerRole = "Lead Developer";
     private final List<String> toolsAndTech = new ArrayList<>();
     private String repositoryUrl = "https://github.com";
     private String demoUrl = "";
     private String demoVideoUrl = "";
+    private String ownerNotes = "";
+    private String noteSlotType = "OWNER_NOTES";
     private String prototypeUrl = "";
     private String guidelinesUrl = "";
     private String sourceCodeSnippet = "// Clean modular implementation";
@@ -37,6 +41,7 @@ public class ProjectDossierBuilder {
     public ProjectDossierBuilder title(String title) { this.title = title; return this; }
     public ProjectDossierBuilder summary(String summary) { this.summary = summary; return this; }
     public ProjectDossierBuilder purpose(String purpose) { this.purpose = purpose; return this; }
+    public ProjectDossierBuilder ownerContribution(String ownerContribution) { this.ownerContribution = ownerContribution; return this; }
     public ProjectDossierBuilder architectureNotes(String notes) { this.architectureNotes = notes; return this; }
     public ProjectDossierBuilder platform(String platform) { this.platform = platform; return this; }
     public ProjectDossierBuilder status(ProjectStatus status) { this.status = status; return this; }
@@ -50,15 +55,15 @@ public class ProjectDossierBuilder {
     }
 
     public ProjectDossierBuilder tools(List<String> tools) {
-        if (tools != null) {
-            this.toolsAndTech.addAll(tools);
-        }
+        if (tools != null) this.toolsAndTech.addAll(tools);
         return this;
     }
 
     public ProjectDossierBuilder repositoryUrl(String url) { this.repositoryUrl = url; return this; }
     public ProjectDossierBuilder demoUrl(String url) { this.demoUrl = url; return this; }
     public ProjectDossierBuilder demoVideoUrl(String url) { this.demoVideoUrl = url; return this; }
+    public ProjectDossierBuilder ownerNotes(String notes) { this.ownerNotes = notes; return this; }
+    public ProjectDossierBuilder noteSlotType(String slotType) { this.noteSlotType = slotType; return this; }
     public ProjectDossierBuilder prototypeUrl(String url) { this.prototypeUrl = url; return this; }
     public ProjectDossierBuilder guidelinesUrl(String url) { this.guidelinesUrl = url; return this; }
     public ProjectDossierBuilder sourceCodeSnippet(String snippet) { this.sourceCodeSnippet = snippet; return this; }
@@ -84,11 +89,20 @@ public class ProjectDossierBuilder {
         if (title == null || title.isBlank()) {
             throw new IllegalStateException("Project dossier must have a non-empty title");
         }
+        String resolvedSummary = summary != null ? summary : "A modular software project.";
+        String resolvedContribution = ownerContribution != null && !ownerContribution.isBlank()
+                ? ownerContribution
+                : "Designed architecture, implemented core modules, and wrote automated tests.";
+        String resolvedNotes = ownerNotes != null && !ownerNotes.isBlank()
+                ? ownerNotes
+                : "Built to solve a real workflow bottleneck with clean maintainability in mind.";
+
         return new ProjectDossier(
                 id != null ? id : "proj-" + System.currentTimeMillis(),
                 title,
-                summary != null ? summary : "A modular software system.",
+                resolvedSummary,
                 purpose != null ? purpose : "Designed to solve developer workflow challenges.",
+                resolvedContribution,
                 architectureNotes != null ? architectureNotes : "Layered architecture with loose coupling.",
                 platform,
                 status,
@@ -97,6 +111,8 @@ public class ProjectDossierBuilder {
                 repositoryUrl,
                 demoUrl,
                 demoVideoUrl,
+                resolvedNotes,
+                noteSlotType,
                 prototypeUrl,
                 guidelinesUrl,
                 sourceCodeSnippet,
