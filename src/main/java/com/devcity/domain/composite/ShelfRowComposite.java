@@ -61,11 +61,27 @@ public class ShelfRowComposite implements WorldComponent {
         projectBox.put("label", "Project Box");
         projectBox.put("projectId", project.getId());
         projectBox.put("title", project.getTitle());
+        projectBox.put("bannerTheme", project.getBannerTheme());
+        projectBox.put("roomCategory", project.getRoomCategory() != null ? project.getRoomCategory().name() : "SERVER_ROOM");
+        projectBox.put("roomCategoryLabel", project.getRoomCategory() != null ? project.getRoomCategory().getDisplayName() : "Project");
+        projectBox.put("status", project.getStatus() != null ? project.getStatus().name() : "ACTIVE");
+        projectBox.put("developerRole", project.getDeveloperRole());
+        projectBox.put("platform", project.getPlatform());
         projectBox.put("summary", project.getSummary());
+        projectBox.put("readmeDetails", project.getReadmeDetails());
+        projectBox.put("purpose", project.getPurpose());
         projectBox.put("ownerContribution", project.getOwnerContribution());
+        projectBox.put("architectureNotes", project.getArchitectureNotes());
+        projectBox.put("keyHighlights", project.getKeyHighlights());
         projectBox.put("githubUrl", project.getRepositoryUrl());
         projectBox.put("liveUrl", project.getDemoUrl());
+        projectBox.put("paperUrl", project.getPaperUrl());
+        projectBox.put("demoVideoUrl", project.getDemoVideoUrl());
+        projectBox.put("setupGuidelines", project.getSetupGuidelines());
         projectBox.put("tools", project.getToolsAndTech());
+        projectBox.put("stars", project.getStars());
+        projectBox.put("forks", project.getForks());
+        projectBox.put("coverage", project.getTestCoveragePercent());
         objects.add(projectBox);
 
         Map<String, Object> demoBox = new LinkedHashMap<>();
@@ -75,6 +91,9 @@ public class ShelfRowComposite implements WorldComponent {
         demoBox.put("title", project.getTitle());
         demoBox.put("hasVideo", project.getDemoVideoUrl() != null && !project.getDemoVideoUrl().isBlank());
         demoBox.put("demoVideoUrl", project.getDemoVideoUrl());
+        demoBox.put("setupGuidelines", project.getSetupGuidelines());
+        demoBox.put("liveUrl", project.getDemoUrl());
+        demoBox.put("paperUrl", project.getPaperUrl());
         objects.add(demoBox);
 
         Map<String, Object> notesBox = new LinkedHashMap<>();

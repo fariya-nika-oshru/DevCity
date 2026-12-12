@@ -29,6 +29,11 @@ public class ProjectDossierBuilder {
     private String noteSlotType = "OWNER_NOTES";
     private String prototypeUrl = "";
     private String guidelinesUrl = "";
+    private String setupGuidelines = "";
+    private String paperUrl = "";
+    private String readmeDetails = "";
+    private String bannerTheme = "";
+    private final List<String> keyHighlights = new ArrayList<>();
     private String sourceCodeSnippet = "// Clean modular implementation";
     private RoomType roomCategory = RoomType.SERVER_ROOM;
     private int stars = 0;
@@ -66,6 +71,18 @@ public class ProjectDossierBuilder {
     public ProjectDossierBuilder noteSlotType(String slotType) { this.noteSlotType = slotType; return this; }
     public ProjectDossierBuilder prototypeUrl(String url) { this.prototypeUrl = url; return this; }
     public ProjectDossierBuilder guidelinesUrl(String url) { this.guidelinesUrl = url; return this; }
+    public ProjectDossierBuilder setupGuidelines(String g) { this.setupGuidelines = g; return this; }
+    public ProjectDossierBuilder paperUrl(String url) { this.paperUrl = url; return this; }
+    public ProjectDossierBuilder readmeDetails(String readme) { this.readmeDetails = readme; return this; }
+    public ProjectDossierBuilder bannerTheme(String theme) { this.bannerTheme = theme; return this; }
+    public ProjectDossierBuilder highlights(List<String> items) {
+        if (items != null) this.keyHighlights.addAll(items);
+        return this;
+    }
+    public ProjectDossierBuilder addHighlight(String item) {
+        if (item != null && !item.isBlank()) this.keyHighlights.add(item);
+        return this;
+    }
     public ProjectDossierBuilder sourceCodeSnippet(String snippet) { this.sourceCodeSnippet = snippet; return this; }
     public ProjectDossierBuilder category(RoomType category) { this.roomCategory = category; return this; }
 
@@ -97,13 +114,13 @@ public class ProjectDossierBuilder {
                 ? ownerNotes
                 : "Built to solve a real workflow bottleneck with clean maintainability in mind.";
 
-        return new ProjectDossier(
+        ProjectDossier dossier = new ProjectDossier(
                 id != null ? id : "proj-" + System.currentTimeMillis(),
                 title,
                 resolvedSummary,
-                purpose != null ? purpose : "Designed to solve developer workflow challenges.",
+                purpose != null ? purpose : "Designed to solve real-world engineering & research workflows.",
                 resolvedContribution,
-                architectureNotes != null ? architectureNotes : "Layered architecture with loose coupling.",
+                architectureNotes != null ? architectureNotes : "Layered architecture with clear module boundaries.",
                 platform,
                 status,
                 developerRole,
@@ -123,5 +140,13 @@ public class ProjectDossierBuilder {
                 isFeatured,
                 designPatternsUsed
         );
+        dossier.setSetupGuidelines(setupGuidelines != null && !setupGuidelines.isBlank()
+                ? setupGuidelines
+                : "1. Clone repository from GitHub.\n2. Install project dependencies.\n3. Follow README instructions to run locally or inspect modules.");
+        dossier.setPaperUrl(paperUrl != null ? paperUrl : "");
+        dossier.setReadmeDetails(readmeDetails != null && !readmeDetails.isBlank() ? readmeDetails : resolvedSummary);
+        dossier.setBannerTheme(bannerTheme != null && !bannerTheme.isBlank() ? bannerTheme : roomCategory.name().toLowerCase());
+        dossier.setKeyHighlights(new ArrayList<>(keyHighlights));
+        return dossier;
     }
 }

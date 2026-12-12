@@ -28,6 +28,11 @@ public class ProjectDossier {
     private String noteSlotType;   // e.g., "OWNER_NOTES", "ARCHITECTURE_DECISIONS", "BENCHMARKS", "LESSONS_LEARNED"
     private String prototypeUrl;
     private String guidelinesUrl;
+    private String setupGuidelines;
+    private String paperUrl;
+    private String readmeDetails;
+    private String bannerTheme;
+    private List<String> keyHighlights;
     private String sourceCodeSnippet;
     private RoomType roomCategory;
     private int stars;
@@ -39,6 +44,7 @@ public class ProjectDossier {
     public ProjectDossier() {
         this.toolsAndTech = new ArrayList<>();
         this.designPatternsUsed = new ArrayList<>();
+        this.keyHighlights = new ArrayList<>();
         this.noteSlotType = "OWNER_NOTES";
     }
 
@@ -72,6 +78,7 @@ public class ProjectDossier {
         this.testCoveragePercent = testCoveragePercent;
         this.isFeatured = isFeatured;
         this.designPatternsUsed = designPatternsUsed != null ? designPatternsUsed : new ArrayList<>();
+        this.keyHighlights = new ArrayList<>();
     }
 
     public String getId() { return id; }
@@ -124,6 +131,21 @@ public class ProjectDossier {
 
     public String getGuidelinesUrl() { return guidelinesUrl; }
     public void setGuidelinesUrl(String guidelinesUrl) { this.guidelinesUrl = guidelinesUrl; }
+
+    public String getSetupGuidelines() { return setupGuidelines; }
+    public void setSetupGuidelines(String setupGuidelines) { this.setupGuidelines = setupGuidelines; }
+
+    public String getPaperUrl() { return paperUrl; }
+    public void setPaperUrl(String paperUrl) { this.paperUrl = paperUrl; }
+
+    public String getReadmeDetails() { return readmeDetails; }
+    public void setReadmeDetails(String readmeDetails) { this.readmeDetails = readmeDetails; }
+
+    public String getBannerTheme() { return bannerTheme; }
+    public void setBannerTheme(String bannerTheme) { this.bannerTheme = bannerTheme; }
+
+    public List<String> getKeyHighlights() { return keyHighlights; }
+    public void setKeyHighlights(List<String> keyHighlights) { this.keyHighlights = keyHighlights != null ? keyHighlights : new ArrayList<>(); }
 
     public String getSourceCodeSnippet() { return sourceCodeSnippet; }
     public void setSourceCodeSnippet(String sourceCodeSnippet) { this.sourceCodeSnippet = sourceCodeSnippet; }

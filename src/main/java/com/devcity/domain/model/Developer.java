@@ -32,6 +32,12 @@ public class Developer {
     private int x; // Building grid coordinate inside neighborhood
     private int y;
     private String statusMessage;
+    private String githubUrl;
+    private String linkedinUrl;
+    private String portfolioUrl;
+    private String cvSummary;
+    private List<String> awards;
+    private List<String> skills;
 
     public Developer() {
         this.medals = new ArrayList<>();
@@ -39,6 +45,8 @@ public class Developer {
         this.visualWorks = new ArrayList<>();
         this.ownedCosmetics = new ArrayList<>();
         this.streakGrid = new ArrayList<>();
+        this.awards = new ArrayList<>();
+        this.skills = new ArrayList<>();
         this.level = DeveloperLevel.STUDIO;
         this.district = CityDistrict.FRONTEND;
         this.privacy = ApartmentPrivacy.PUBLIC;
@@ -140,4 +148,22 @@ public class Developer {
 
     public String getStatusMessage() { return statusMessage; }
     public void setStatusMessage(String statusMessage) { this.statusMessage = statusMessage; }
+
+    public String getGithubUrl() { return githubUrl; }
+    public void setGithubUrl(String githubUrl) { this.githubUrl = githubUrl; }
+
+    public String getLinkedinUrl() { return linkedinUrl; }
+    public void setLinkedinUrl(String linkedinUrl) { this.linkedinUrl = linkedinUrl; }
+
+    public String getPortfolioUrl() { return portfolioUrl; }
+    public void setPortfolioUrl(String portfolioUrl) { this.portfolioUrl = portfolioUrl; }
+
+    public String getCvSummary() { return cvSummary; }
+    public void setCvSummary(String cvSummary) { this.cvSummary = cvSummary; }
+
+    public List<String> getAwards() { return awards; }
+    public void setAwards(List<String> awards) { this.awards = awards != null ? awards : new ArrayList<>(); }
+
+    public List<String> getSkills() { return skills; }
+    public void setSkills(List<String> skills) { this.skills = skills != null ? skills : new ArrayList<>(); }
 }

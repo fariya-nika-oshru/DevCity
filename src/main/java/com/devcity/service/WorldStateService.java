@@ -99,6 +99,9 @@ public class WorldStateService {
         b.put("x", dev.getX());
         b.put("y", dev.getY());
         b.put("statusMessage", dev.getStatusMessage());
+        b.put("githubUrl", dev.getGithubUrl());
+        b.put("linkedinUrl", dev.getLinkedinUrl());
+        b.put("portfolioUrl", dev.getPortfolioUrl());
         return b;
     }
 
