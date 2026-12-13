@@ -33,10 +33,11 @@ class IsometricCityEngine {
     this.hoveredHitbox = null;
     this.tick = 0;
 
-    // Animated strolling townsfolk & floating sparkles
+    // Slow, grounded strolling citizens walking smoothly along sidewalks without jumping
     this.townsfolk = Array.from({ length: 12 }, (_, i) => ({
       pos: (i * 0.43) % 1,
-      speed: 0.0007 + (i % 3) * 0.0003,
+      dir: i % 2 === 0 ? 1 : -1,
+      speed: 0.00014 + (i % 3) * 0.00005,
       lane: i % 3,
       shirt: ['#38bdf8', '#ec4899', '#22c55e', '#fbbf24', '#a855f7'][i % 5]
     }));
@@ -116,7 +117,11 @@ class IsometricCityEngine {
     const loop = () => {
       this.tick++;
       this.cam.zoom += (this.cam.targetZoom - this.cam.zoom) * 0.16;
-      this.townsfolk.forEach(p => { p.pos = (p.pos + p.speed) % 1; });
+      this.townsfolk.forEach(p => {
+        p.pos += p.speed * p.dir;
+        if (p.pos >= 1) { p.pos = 1; p.dir = -1; }
+        else if (p.pos <= 0) { p.pos = 0; p.dir = 1; }
+      });
       this.render();
       requestAnimationFrame(loop);
     };
@@ -919,10 +924,19 @@ class IsometricCityEngine {
 
   drawTinyWalker(x, y, shirt) {
     const ctx = this.ctx;
-    const step = Math.sin(this.tick * 0.25 + x) * 1.2;
-    ctx.fillStyle = '#090d17'; ctx.fillRect(x - 1, y - 1 + step, 9, 13);
-    ctx.fillStyle = '#fde68a'; ctx.fillRect(x + 1, y + step, 5, 4);
-    ctx.fillStyle = shirt; ctx.fillRect(x, y + 4 + step, 7, 6);
+    // Flat, grounded slow walk cycle (left/right foot shift, no vertical jump/bounce)
+    const phase = Math.floor(this.tick / 18) % 2;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.fillRect(x - 1, y + 11, 9, 2);
+    ctx.fillStyle = '#090d17';
+    ctx.fillRect(x - 1, y - 1, 9, 12);
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(x + 1, y, 5, 4);
+    ctx.fillStyle = shirt;
+    ctx.fillRect(x, y + 4, 7, 5);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(x + (phase === 0 ? 1 : 2), y + 9, 2, 2);
+    ctx.fillRect(x + (phase === 0 ? 4 : 3), y + 9, 2, 2);
   }
 
   hexToRgba(hex, alpha) {
