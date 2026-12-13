@@ -1,5 +1,6 @@
 package com.devcity.domain.memento;
 
+import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -7,7 +8,8 @@ import java.util.Map;
  * Memento Pattern: Preserves an immutable snapshot of a developer's
  * apartment layout, room configurations, and item coordinates.
  */
-public class ApartmentMemento {
+public class ApartmentMemento implements Serializable {
+    private static final long serialVersionUID = 1L;
     private final String snapshotId;
     private final String timestamp;
     private final String homeId;

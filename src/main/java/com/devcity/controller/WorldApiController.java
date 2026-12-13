@@ -6,6 +6,7 @@ import com.devcity.domain.memento.ApartmentMemento;
 import com.devcity.domain.model.*;
 import com.devcity.service.DeveloperHomeService;
 import com.devcity.service.ProfileOnboardingService;
+import com.devcity.service.ResidentPersistenceService;
 import com.devcity.service.WorldStateService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,13 +22,16 @@ public class WorldApiController {
     private final WorldStateService worldStateService;
     private final DeveloperHomeService developerHomeService;
     private final ProfileOnboardingService onboardingService;
+    private final ResidentPersistenceService persistenceService;
 
     public WorldApiController(WorldStateService worldStateService,
                               DeveloperHomeService developerHomeService,
-                              ProfileOnboardingService onboardingService) {
+                              ProfileOnboardingService onboardingService,
+                              ResidentPersistenceService persistenceService) {
         this.worldStateService = worldStateService;
         this.developerHomeService = developerHomeService;
         this.onboardingService = onboardingService;
+        this.persistenceService = persistenceService;
     }
 
     @GetMapping("/world/snapshot")
@@ -91,6 +95,13 @@ public class WorldApiController {
     @PostMapping("/auth/register")
     public ResponseEntity<Map<String, Object>> registerResident(@RequestBody ProfileOnboardingService.OnboardingRequest req) {
         ProfileOnboardingService.OnboardingResult result = onboardingService.registerNewResident(req);
+        persistenceService.enqueueAuditEvent("REGISTER user=" + result.developer.getId()
+                + " district=" + result.recommendedDistrict.name()
+                + " rooms=" + result.roomsCreated);
+        try {
+            persistenceService.saveDeveloperBinary(result.developer);
+        } catch (Exception ignored) {
+        }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("developer", result.developer);
         body.put("home", result.home.toVisualMetadata());

@@ -1,13 +1,25 @@
 package com.devcity.domain.model;
 
+import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
  * Core Resident entity in DevCity.
- * Owns an apartment in a neighborhood matching their skills, with one room per kind of work done.
+ * Implements Serializable for binary ObjectInputStream/ObjectOutputStream persistence
+ * and Comparable for natural leaderboard ranking by composite score, reputation, and name.
  */
-public class Developer {
+public class Developer implements Serializable, Comparable<Developer> {
+    private static final long serialVersionUID = 1L;
+
+    public static final Comparator<Developer> BY_REPUTATION_DESC =
+            Comparator.comparingInt(Developer::getReputation).reversed()
+                      .thenComparing(Developer::getDisplayName, String.CASE_INSENSITIVE_ORDER);
+
+    public static final Comparator<Developer> BY_PROJECT_COUNT_DESC =
+            Comparator.<Developer>comparingInt(d -> d.getProjects() != null ? d.getProjects().size() : 0).reversed()
+                      .thenComparing(Developer::getDisplayName, String.CASE_INSENSITIVE_ORDER);
     private String id;
     private String username;
     private String displayName;
@@ -166,4 +178,18 @@ public class Developer {
 
     public List<String> getSkills() { return skills; }
     public void setSkills(List<String> skills) { this.skills = skills != null ? skills : new ArrayList<>(); }
+
+    @Override
+    public int compareTo(Developer other) {
+        if (other == null) return -1;
+        double myScore = this.scoreBreakdown != null ? this.scoreBreakdown.getCompositeScore() : 0.0;
+        double otherScore = other.scoreBreakdown != null ? other.scoreBreakdown.getCompositeScore() : 0.0;
+        int cmp = Double.compare(otherScore, myScore); // Descending score
+        if (cmp != 0) return cmp;
+        cmp = Integer.compare(other.reputation, this.reputation);
+        if (cmp != 0) return cmp;
+        String myName = this.displayName != null ? this.displayName : "";
+        String otherName = other.displayName != null ? other.displayName : "";
+        return myName.compareToIgnoreCase(otherName);
+    }
 }

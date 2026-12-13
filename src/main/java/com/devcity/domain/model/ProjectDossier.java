@@ -1,16 +1,22 @@
 package com.devcity.domain.model;
 
+import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
  * Project held in one row of a room shelf.
- * Each shelf row exposes 3 clickable objects:
- * 1) Project Box (platform description [editable], owner contribution, GitHub link, optional live website link)
- * 2) Demo Box (video explaining how the project works, if available)
- * 3) Owner's Notes (owner's own explanation; slot type can be repurposed later)
+ * Implements Serializable for binary ObjectOutputStream/ObjectInputStream persistence
+ * and Comparable for natural featured/stars showcase ordering.
  */
-public class ProjectDossier {
+public class ProjectDossier implements Serializable, Comparable<ProjectDossier> {
+    private static final long serialVersionUID = 1L;
+
+    public static final Comparator<ProjectDossier> BY_STARS_THEN_COVERAGE =
+            Comparator.comparingInt(ProjectDossier::getStars).reversed()
+                      .thenComparing(Comparator.comparingInt(ProjectDossier::getTestCoveragePercent).reversed())
+                      .thenComparing(ProjectDossier::getTitle, String.CASE_INSENSITIVE_ORDER);
     private String id;
     private String title;
     private String summary;
@@ -167,4 +173,12 @@ public class ProjectDossier {
 
     public List<String> getDesignPatternsUsed() { return designPatternsUsed; }
     public void setDesignPatternsUsed(List<String> designPatternsUsed) { this.designPatternsUsed = designPatternsUsed; }
+
+    @Override
+    public int compareTo(ProjectDossier other) {
+        if (other == null) return -1;
+        int featuredCmp = Boolean.compare(other.isFeatured, this.isFeatured);
+        if (featuredCmp != 0) return featuredCmp;
+        return BY_STARS_THEN_COVERAGE.compare(this, other);
+    }
 }

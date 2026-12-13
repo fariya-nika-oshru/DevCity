@@ -1,9 +1,11 @@
 package com.devcity.domain.model;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ScoreBreakdown {
+public class ScoreBreakdown implements Serializable {
+    private static final long serialVersionUID = 1L;
     private double consistencyScore; // 0 - 100
     private double breadthScore;       // 0 - 100
     private double depthScore;         // 0 - 100

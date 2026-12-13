@@ -1,11 +1,13 @@
 package com.devcity.domain.model;
 
+import java.io.Serializable;
 import java.util.List;
 
 /**
  * Visual work displayed inside Creative / Design rooms (e.g., posters, postcards).
  */
-public class VisualWorkItem {
+public class VisualWorkItem implements Serializable {
+    private static final long serialVersionUID = 1L;
     private String id;
     private String title;
     private String medium; // "POSTER" or "POSTCARD"
