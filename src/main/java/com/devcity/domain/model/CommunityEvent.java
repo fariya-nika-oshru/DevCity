@@ -21,6 +21,8 @@ public class CommunityEvent {
     private List<String> unlockedPerks = new ArrayList<>();
     private List<String> teamAMembers = new ArrayList<>();
     private List<String> teamBMembers = new ArrayList<>();
+    private List<CompetitionTeam> teams = new ArrayList<>();
+    private List<CompetitionProblem> problems = new ArrayList<>();
     private String themePrompt;
     private String status; // "LIVE", "UPCOMING"
 
@@ -68,6 +70,10 @@ public class CommunityEvent {
     public void setTeamAMembers(List<String> teamAMembers) { this.teamAMembers = teamAMembers; }
     public List<String> getTeamBMembers() { return teamBMembers; }
     public void setTeamBMembers(List<String> teamBMembers) { this.teamBMembers = teamBMembers; }
+    public List<CompetitionTeam> getTeams() { return teams; }
+    public void setTeams(List<CompetitionTeam> teams) { this.teams = teams != null ? teams : new ArrayList<>(); }
+    public List<CompetitionProblem> getProblems() { return problems; }
+    public void setProblems(List<CompetitionProblem> problems) { this.problems = problems != null ? problems : new ArrayList<>(); }
     public String getThemePrompt() { return themePrompt; }
     public void setThemePrompt(String themePrompt) { this.themePrompt = themePrompt; }
     public String getStatus() { return status; }

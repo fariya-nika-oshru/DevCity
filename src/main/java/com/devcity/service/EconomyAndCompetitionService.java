@@ -74,22 +74,91 @@ public class EconomyAndCompetitionService {
         d4.setSampleInputOutput("Known-plaintext attack: cipher[0..2] XOR 'DEV' reveals repeating key bytes.");
         duels.add(d4);
 
+        CommunityEvent demoEvent = new CommunityEvent(
+                "event-demo", "DevCity Problem-Based Logic Grand Prix (Demo)", "PROBLEM_CONTEST",
+                CityDistrict.AI_ML, CityDistrict.BACKEND, 180, 150, 150, 75, "LIVE"
+        );
+        demoEvent.setThemePrompt("Join or create a team, then solve individual algorithmic, graph, CTF, and system design problems for points!");
+        demoEvent.setTeams(new ArrayList<>(Arrays.asList(
+                new CompetitionTeam("team-demo-1", "AI / ML Innovators", "AI / ML", 180, Arrays.asList("Fariya Nika Oshru", "Dr. Maya Lin")),
+                new CompetitionTeam("team-demo-2", "Web & Design Builders", "Front-end", 150, Arrays.asList("Lucas Vega", "Zara Ahmed")),
+                new CompetitionTeam("team-demo-3", "Systems & Security Squad", "Back-end", 125, Arrays.asList("Nadia Karim", "Elena Volkov"))
+        )));
+        demoEvent.setProblems(new ArrayList<>(Arrays.asList(
+                new CompetitionProblem(
+                        "prob-demo-1", "P1", "Two-Sum Index Pair", "ALGORITHMS", "EASY",
+                        "Given nums = [2, 7, 11, 15] and target = 9, find the two 0-based indices whose values sum to target.",
+                        "Input: [2, 7, 11, 15], target = 9 -> Expected Answer: 0,1",
+                        50, "0,1", "hash,map,complement,o(n)"
+                ),
+                new CompetitionProblem(
+                        "prob-demo-2", "P2", "Minimum Cost Grid Path", "GRAPH", "MEDIUM",
+                        "Find the minimum sum path from top-left (0,0) to bottom-right (2,2) moving right or down in grid [[1,3,1],[1,5,1],[4,2,1]].",
+                        "Path 1 -> 3 -> 1 -> 1 -> 1 -> Expected Answer: 7",
+                        75, "7", "dp,dijkstra,grid,min"
+                ),
+                new CompetitionProblem(
+                        "prob-demo-3", "P3", "Decode the Vault Flag (Base64)", "CTF_SECURITY", "MEDIUM",
+                        "A captured API token contains the Base64 string 'REVWQ0lUWXtMT0dJQ19XSU59'. Decode it to recover the exact flag.",
+                        "Cipher: REVWQ0lUWXtMT0dJQ19XSU59 -> Expected Flag: DEVCITY{...}",
+                        80, "DEVCITY{LOGIC_WIN}", "base64,decode,flag,token"
+                ),
+                new CompetitionProblem(
+                        "prob-demo-4", "P4", "Distributed Rate Limiter Logic", "SYSTEM_DESIGN", "HARD",
+                        "Design a burst-tolerant distributed API rate limiter across 5 Spring Boot nodes. Name the algorithm and shared store.",
+                        "Example Answer: Token Bucket | Reasoning: Redis atomic Lua script / sliding window",
+                        100, "", "token,bucket,sliding,window,redis"
+                )
+        )));
+        communityEvents.add(demoEvent);
+
         CommunityEvent ev1 = new CommunityEvent(
                 "event-1", "AI Street vs Web Street: 48h Hackathon Clash", "HACKATHON",
                 CityDistrict.AI_ML, CityDistrict.FRONTEND, 1280, 1430, 100, 50, "LIVE"
         );
-        ev1.setThemePrompt("Build an interactive explainable AI + responsive web prototype in 48 Hours.");
+        ev1.setThemePrompt("Multi-team 48h build sprint! Join an existing district team or register your own squad.");
         ev1.setTeamAMembers(new ArrayList<>(Arrays.asList("Fariya Nika Oshru", "Dr. Maya Lin", "Samir Patel")));
         ev1.setTeamBMembers(new ArrayList<>(Arrays.asList("Zara Ahmed", "Marco Rossi", "Lucas Vega")));
+        ev1.setTeams(new ArrayList<>(Arrays.asList(
+                new CompetitionTeam("ev1-team-a", "AI Street", "AI / ML", 1280, Arrays.asList("Fariya Nika Oshru", "Dr. Maya Lin", "Samir Patel")),
+                new CompetitionTeam("ev1-team-b", "Web Street", "Front-end", 1430, Arrays.asList("Zara Ahmed", "Marco Rossi", "Lucas Vega")),
+                new CompetitionTeam("ev1-team-c", "Cloud & Data Guild", "Back-end", 940, Arrays.asList("Nadia Karim", "Omar Farooq"))
+        )));
+        ev1.setProblems(new ArrayList<>(Arrays.asList(
+                new CompetitionProblem(
+                        "prob-ev1-1", "H1", "Explainable Risk Score Pipeline", "SYSTEM_DESIGN", "MEDIUM",
+                        "Outline how a multimodal model outputs an auditable composite score with FastAPI + PostgreSQL.",
+                        "Answer: composite score | Logic: FastAPI, PostgreSQL, audit",
+                        60, "", "fastapi,postgres,score,audit"
+                ),
+                new CompetitionProblem(
+                        "prob-ev1-2", "H2", "60 FPS Canvas Viewport Culling", "ALGORITHMS", "MEDIUM",
+                        "Which spatial data structure avoids rendering off-screen nodes in a 10,000-node 2D canvas?",
+                        "Expected Answer: Quadtree",
+                        65, "quadtree", "quadtree,spatial,culling,bounds"
+                )
+        )));
         communityEvents.add(ev1);
 
         CommunityEvent ev2 = new CommunityEvent(
                 "event-2", "CP Street vs Cybersecurity: Speed CTF & Algo Clash", "CTF",
                 CityDistrict.COMPETITIVE_PROGRAMMING, CityDistrict.CYBERSECURITY, 980, 960, 120, 60, "LIVE"
         );
-        ev2.setThemePrompt("Solve graph optimization + harden API auth endpoints faster than the rival district.");
+        ev2.setThemePrompt("Solve graph optimization + harden API auth endpoints faster than rival teams.");
         ev2.setTeamAMembers(new ArrayList<>(Arrays.asList("Rohan Das", "Anya Petrova")));
         ev2.setTeamBMembers(new ArrayList<>(Arrays.asList("Elena Volkov", "Dante Morales")));
+        ev2.setTeams(new ArrayList<>(Arrays.asList(
+                new CompetitionTeam("ev2-team-a", "CP Street", "Competitive Programming", 980, Arrays.asList("Rohan Das", "Anya Petrova")),
+                new CompetitionTeam("ev2-team-b", "Cybersecurity Vault", "Cybersecurity", 960, Arrays.asList("Elena Volkov", "Dante Morales"))
+        )));
+        ev2.setProblems(new ArrayList<>(Arrays.asList(
+                new CompetitionProblem(
+                        "prob-ev2-1", "C1", "JWT Alg=None Defense", "CTF_SECURITY", "MEDIUM",
+                        "What header attack allows forging unsigned JWTs if the server trusts the 'alg' claim blindly?",
+                        "Expected Answer: alg=none",
+                        70, "alg=none", "alg,none,signature,whitelist"
+                )
+        )));
         communityEvents.add(ev2);
 
         bounties.add(new BountyPost(
@@ -191,6 +260,9 @@ public class EconomyAndCompetitionService {
         DuelChallenge duel = duels.stream().filter(d -> d.getId().equals(duelId)).findFirst().orElse(null);
         if (player == null || duel == null) return Map.of("success", false, "message", "Duel or player not found.");
         if (!"OPEN".equals(duel.getStatus())) return Map.of("success", false, "message", "Duel already completed.");
+        if (player.getId().equals(duel.getChallengerId())) {
+            return Map.of("success", false, "message", "You cannot solve your own challenge! Pick another duel or wait for an opponent.");
+        }
         if (player.getCoins() < duel.getEntryFeeCoins()) return Map.of("success", false, "message", "Insufficient coins.");
         if (submittedAnswer == null || submittedAnswer.trim().length() < 12) {
             return Map.of("success", false, "message", "Logic submission too short — explain your algorithm or fix (at least 12 chars).");
@@ -229,27 +301,166 @@ public class EconomyAndCompetitionService {
         );
     }
 
-    public synchronized Map<String, Object> joinEventTeam(String eventId, String developerId, String teamSide) {
+    public synchronized Map<String, Object> addTeamToEvent(String eventId, String creatorId, String teamName, String districtTag) {
+        Developer creator = developerHomeService.getDeveloper(creatorId);
+        CommunityEvent event = communityEvents.stream().filter(e -> e.getId().equals(eventId)).findFirst().orElse(null);
+        if (creator == null || event == null) return Map.of("success", false, "message", "Event or resident not found.");
+        if (teamName == null || teamName.trim().length() < 3) {
+            return Map.of("success", false, "message", "Team name must be at least 3 characters.");
+        }
+        String cleanName = teamName.trim();
+        boolean duplicate = event.getTeams().stream().anyMatch(t -> t.getName().equalsIgnoreCase(cleanName));
+        if (duplicate) {
+            return Map.of("success", false, "message", "A team named '" + cleanName + "' already exists in this competition.");
+        }
+
+        // Remove creator from any previous team in this same competition (1 team per user per event)
+        for (CompetitionTeam t : event.getTeams()) {
+            t.getMembers().remove(creator.getDisplayName());
+        }
+        CompetitionTeam newTeam = new CompetitionTeam(
+                "team-" + System.currentTimeMillis(),
+                cleanName,
+                (districtTag != null && !districtTag.isBlank()) ? districtTag.trim() : creator.getDistrict().getDisplayName(),
+                15,
+                new ArrayList<>(List.of(creator.getDisplayName()))
+        );
+        event.getTeams().add(newTeam);
+        persistenceService.enqueueAuditEvent("COMPETITION_ADD_TEAM event=" + eventId + " team=" + cleanName + " by=" + creator.getId());
+        return Map.of(
+                "success", true,
+                "message", "Created & joined team '" + cleanName + "' (+15 starter pts)!",
+                "team", newTeam,
+                "event", event
+        );
+    }
+
+    public synchronized Map<String, Object> joinEventTeam(String eventId, String developerId, String teamIdOrSide) {
         Developer dev = developerHomeService.getDeveloper(developerId);
         CommunityEvent event = communityEvents.stream().filter(e -> e.getId().equals(eventId)).findFirst().orElse(null);
         if (dev == null || event == null) return Map.of("success", false, "message", "Event or resident not found.");
 
         String name = dev.getDisplayName();
-        boolean sideB = "B".equalsIgnoreCase(teamSide);
-        if (sideB) {
-            event.getTeamAMembers().remove(name);
-            if (!event.getTeamBMembers().contains(name)) event.getTeamBMembers().add(name);
-            event.setScoreB(event.getScoreB() + 15);
-        } else {
-            event.getTeamBMembers().remove(name);
-            if (!event.getTeamAMembers().contains(name)) event.getTeamAMembers().add(name);
-            event.setScoreA(event.getScoreA() + 15);
+        CompetitionTeam targetTeam = null;
+        for (CompetitionTeam t : event.getTeams()) {
+            if (t.getId().equals(teamIdOrSide)) {
+                targetTeam = t;
+                break;
+            }
         }
-        persistenceService.enqueueAuditEvent("HACKATHON_JOIN event=" + eventId + " user=" + dev.getId() + " team=" + (sideB ? "B" : "A"));
+        if (targetTeam == null && !event.getTeams().isEmpty()) {
+            if ("B".equalsIgnoreCase(teamIdOrSide) && event.getTeams().size() > 1) {
+                targetTeam = event.getTeams().get(1);
+            } else if ("A".equalsIgnoreCase(teamIdOrSide)) {
+                targetTeam = event.getTeams().get(0);
+            }
+        }
+        if (targetTeam == null) return Map.of("success", false, "message", "Selected team not found.");
+        if (targetTeam.getMembers().contains(name)) {
+            return Map.of("success", false, "message", "You are already on team '" + targetTeam.getName() + "'.");
+        }
+
+        // Leave any previous team in this event so one person can't occupy multiple teams simultaneously
+        for (CompetitionTeam t : event.getTeams()) {
+            t.getMembers().remove(name);
+        }
+        event.getTeamAMembers().remove(name);
+        event.getTeamBMembers().remove(name);
+
+        targetTeam.getMembers().add(name);
+        targetTeam.setScore(targetTeam.getScore() + 15);
+        if (event.getTeams().indexOf(targetTeam) == 0) {
+            event.getTeamAMembers().add(name);
+            event.setScoreA(targetTeam.getScore());
+        } else if (event.getTeams().indexOf(targetTeam) == 1) {
+            event.getTeamBMembers().add(name);
+            event.setScoreB(targetTeam.getScore());
+        }
+
+        persistenceService.enqueueAuditEvent("COMPETITION_JOIN event=" + eventId + " user=" + dev.getId() + " team=" + targetTeam.getName());
         return Map.of(
                 "success", true,
-                "message", name + " joined Team " + (sideB ? event.getTeamBName() : event.getTeamAName()) + " (+15 team pts)!",
+                "message", name + " joined '" + targetTeam.getName() + "' (+15 team pts)!",
                 "event", event
+        );
+    }
+
+    public synchronized Map<String, Object> solveCompetitionProblem(String eventId, String problemId, String developerId,
+                                                                    String submittedAnswer, String explanation) {
+        Developer dev = developerHomeService.getDeveloper(developerId);
+        CommunityEvent event = communityEvents.stream().filter(e -> e.getId().equals(eventId)).findFirst().orElse(null);
+        if (dev == null || event == null) return Map.of("success", false, "message", "Competition or resident not found.");
+
+        CompetitionProblem prob = event.getProblems().stream().filter(p -> p.getId().equals(problemId)).findFirst().orElse(null);
+        if (prob == null) return Map.of("success", false, "message", "Problem not found.");
+        if (prob.getSolvedByUsers().contains(dev.getId())) {
+            return Map.of("success", false, "message", "You have already solved " + prob.getCode() + " (" + prob.getTitle() + ").");
+        }
+
+        String ansClean = submittedAnswer != null ? submittedAnswer.trim() : "";
+        String expClean = explanation != null ? explanation.trim() : "";
+        if (ansClean.isEmpty() && expClean.length() < 12) {
+            return Map.of("success", false, "message", "Provide your answer/output or at least 12 characters of logic explanation.");
+        }
+
+        // Verify concrete expectedAnswer if specified
+        if (prob.getExpectedAnswer() != null && !prob.getExpectedAnswer().isBlank()) {
+            String normExpected = prob.getExpectedAnswer().replaceAll("[\\[\\]\\s]", "").toLowerCase(Locale.ROOT);
+            String normActual = ansClean.replaceAll("[\\[\\]\\s]", "").toLowerCase(Locale.ROOT);
+            if (!normActual.equals(normExpected)) {
+                return Map.of(
+                        "success", false,
+                        "message", "Incorrect answer for " + prob.getCode() + ". Check the sample format and try again!"
+                );
+            }
+        } else {
+            // Verify algorithmic/design reasoning keywords for open-ended system design problems
+            String combined = (ansClean + " " + expClean).toLowerCase(Locale.ROOT);
+            String[] kws = prob.getExpectedKeywords() != null ? prob.getExpectedKeywords().split(",") : new String[0];
+            int hits = 0;
+            for (String kw : kws) {
+                if (!kw.isBlank() && combined.contains(kw.trim().toLowerCase(Locale.ROOT))) hits++;
+            }
+            if (hits == 0) {
+                return Map.of(
+                        "success", false,
+                        "message", "Solution logic needs concrete architectural concepts (hints: " + prob.getExpectedKeywords() + ")."
+                );
+            }
+        }
+
+        prob.getSolvedByUsers().add(dev.getId());
+
+        // Award points to the user's joined team (or auto-place into first team if solo)
+        CompetitionTeam userTeam = null;
+        for (CompetitionTeam t : event.getTeams()) {
+            if (t.getMembers().contains(dev.getDisplayName())) {
+                userTeam = t;
+                break;
+            }
+        }
+        if (userTeam == null && !event.getTeams().isEmpty()) {
+            userTeam = event.getTeams().get(0);
+            userTeam.getMembers().add(dev.getDisplayName());
+        }
+        if (userTeam != null) {
+            userTeam.setScore(userTeam.getScore() + prob.getPoints());
+            userTeam.setProblemsSolved(userTeam.getProblemsSolved() + 1);
+            if (event.getTeams().indexOf(userTeam) == 0) event.setScoreA(userTeam.getScore());
+            if (event.getTeams().indexOf(userTeam) == 1) event.setScoreB(userTeam.getScore());
+        }
+
+        dev.setProblemsSolved(dev.getProblemsSolved() + 1);
+        dev.setCoins(dev.getCoins() + Math.max(20, prob.getPoints() / 2));
+        dev.setReputation(dev.getReputation() + 15);
+        developerHomeService.recalculateScore(dev);
+        persistenceService.enqueueAuditEvent("PROBLEM_SOLVED event=" + eventId + " prob=" + prob.getCode() + " user=" + dev.getId());
+
+        return Map.of(
+                "success", true,
+                "message", "Accepted! " + prob.getCode() + " solved (+ " + prob.getPoints() + " team pts, +" + Math.max(20, prob.getPoints() / 2) + " coins)!",
+                "event", event,
+                "teamName", userTeam != null ? userTeam.getName() : "Solo"
         );
     }
 

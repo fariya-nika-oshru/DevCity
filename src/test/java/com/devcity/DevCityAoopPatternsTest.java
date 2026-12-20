@@ -194,10 +194,24 @@ public class DevCityAoopPatternsTest {
         assertTrue((Boolean) goodSolve.get("success"));
         assertTrue(homeService.getDeveloper("maya_ai").getCoins() > beforeCoins);
 
-        // Join Hackathon Team A & submit sprint
-        Map<String, Object> joinRes = arenaService.joinEventTeam("event-1", "maya_ai", "A");
+        // Join Hackathon Team A as Rohan (not yet on Team A) & submit sprint
+        Map<String, Object> joinRes = arenaService.joinEventTeam("event-1", "rohan_cp", "A");
         assertTrue((Boolean) joinRes.get("success"));
-        Map<String, Object> sprintRes = arenaService.submitEventSprint("event-1", "maya_ai", "A", "Built explainable RAG risk dashboard in Next.js");
+        assertFalse((Boolean) arenaService.joinEventTeam("event-1", "rohan_cp", "A").get("success"),
+                "Cannot double-join the same team");
+        Map<String, Object> sprintRes = arenaService.submitEventSprint("event-1", "rohan_cp", "A", "Built explainable RAG risk dashboard in Next.js");
         assertTrue((Boolean) sprintRes.get("success"));
+
+        // Multi-team support: add a 4th team to event-demo + participate in problem-based contest
+        Map<String, Object> addTeam = arenaService.addTeamToEvent("event-demo", "rohan_cp", "Algo Strikers", "CP");
+        assertTrue((Boolean) addTeam.get("success"));
+        assertFalse((Boolean) arenaService.addTeamToEvent("event-demo", "rohan_cp", "Algo Strikers", "CP").get("success"),
+                "Duplicate team name must be rejected");
+
+        // Wrong answer rejected, right answer accepted once, second solve rejected
+        assertFalse((Boolean) arenaService.solveCompetitionProblem("event-demo", "prob-demo-1", "rohan_cp", "99", "wrong").get("success"));
+        assertTrue((Boolean) arenaService.solveCompetitionProblem("event-demo", "prob-demo-1", "rohan_cp", "[0, 1]", "Hash map O(N) complement lookup").get("success"));
+        assertFalse((Boolean) arenaService.solveCompetitionProblem("event-demo", "prob-demo-1", "rohan_cp", "0,1", "repeat").get("success"),
+                "Same user cannot farm points twice for the same problem");
     }
 }

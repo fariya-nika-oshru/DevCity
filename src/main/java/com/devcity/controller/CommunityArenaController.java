@@ -48,12 +48,36 @@ public class CommunityArenaController {
         return ResponseEntity.ok(economyService.cheerDuel(duelId, side));
     }
 
+    @PostMapping("/events/{eventId}/teams")
+    public ResponseEntity<Map<String, Object>> addTeamToEvent(@PathVariable String eventId, @RequestBody Map<String, String> req) {
+        return ResponseEntity.ok(economyService.addTeamToEvent(
+                eventId,
+                req.getOrDefault("creatorId", "fariya_oshru"),
+                req.getOrDefault("teamName", ""),
+                req.getOrDefault("districtTag", "")
+        ));
+    }
+
     @PostMapping("/events/{eventId}/join")
     public ResponseEntity<Map<String, Object>> joinEventTeam(@PathVariable String eventId, @RequestBody Map<String, String> req) {
         return ResponseEntity.ok(economyService.joinEventTeam(
                 eventId,
                 req.getOrDefault("developerId", "fariya_oshru"),
-                req.getOrDefault("teamSide", "A")
+                req.containsKey("teamId") ? req.get("teamId") : req.getOrDefault("teamSide", "A")
+        ));
+    }
+
+    @PostMapping("/events/{eventId}/problems/{problemId}/solve")
+    public ResponseEntity<Map<String, Object>> solveCompetitionProblem(
+            @PathVariable String eventId,
+            @PathVariable String problemId,
+            @RequestBody Map<String, String> req) {
+        return ResponseEntity.ok(economyService.solveCompetitionProblem(
+                eventId,
+                problemId,
+                req.getOrDefault("developerId", "fariya_oshru"),
+                req.getOrDefault("answer", ""),
+                req.getOrDefault("explanation", "")
         ));
     }
 
