@@ -10,12 +10,14 @@ class IsometricCityEngine {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
 
-    this.viewMode = 'CITY_VIEW'; // CITY_VIEW | NEIGHBORHOOD_VIEW | APARTMENT_VIEW | ROOM_VIEW
+    this.viewMode = 'CITY_VIEW'; // CITY_VIEW | NEIGHBORHOOD_VIEW | APARTMENT_VIEW | ROOM_VIEW | ARENA_VIEW
     this.neighborhoods = [];
+    this.arenaSpots = [];
     this.selectedNeighborhood = null;
     this.selectedApartment = null;
     this.selectedResident = null;
     this.selectedRoom = null;
+    this.selectedArena = null;
     this.activeShelfIndex = 0;
     this.activeFloorIndex = 0;
 
@@ -50,7 +52,11 @@ class IsometricCityEngine {
       apartment: 'assets/apartment_view.jpg',
       room_lab: 'assets/room_lab.jpg',
       room_server: 'assets/room_server.jpg',
-      room_design: 'assets/room_design.jpg'
+      room_design: 'assets/room_design.jpg',
+      arena_code_duel: 'assets/arena_code_duel.jpg',
+      arena_hackathon_clash: 'assets/arena_hackathon_clash.jpg',
+      arena_ctf_duel: 'assets/arena_ctf_duel.jpg',
+      arena_plaza_vs: 'assets/arena_plaza_vs.jpg'
     };
     Object.entries(this.assetSources).forEach(([key, src]) => {
       const img = new Image();
@@ -261,6 +267,8 @@ class IsometricCityEngine {
       this.renderApartmentView();
     } else if (this.viewMode === 'ROOM_VIEW') {
       this.renderRoomView();
+    } else if (this.viewMode === 'ARENA_VIEW') {
+      this.renderArenaView();
     }
 
     ctx.restore();
@@ -355,6 +363,78 @@ class IsometricCityEngine {
         subtitle: `${n.residentCount} Resident(s) • Click to enter Neighborhood View`,
         color: n.color,
         data: n
+      });
+    });
+
+    // Render Competition Spots positioned between city neighborhoods!
+    (this.arenaSpots || []).forEach((spot) => {
+      const lx = this.ix(spot.px);
+      const ly = this.iy(spot.py);
+      const cx = lx + spot.w / 2;
+      const cy = ly + spot.h / 2;
+      const isHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === `arena-${spot.id}`;
+      const pulseR = 26 + Math.sin(this.tick * 0.1) * 4;
+
+      this.drawGlow(cx, cy, pulseR + (isHovered ? 12 : 0), this.hexToRgba(spot.color, isHovered ? 0.55 : 0.32));
+
+      if (spot.id === 'PLAZA_VS') {
+        // Large Park VS Plaza Spot between neighborhoods
+        ctx.strokeStyle = isHovered ? '#ffffff' : spot.color;
+        ctx.lineWidth = isHovered ? 2.5 : 1.6;
+        ctx.beginPath();
+        ctx.roundRect(lx, ly, spot.w, spot.h, 10);
+        ctx.stroke();
+
+        const tag = `${spot.icon} ${spot.name} (${spot.activeCount} Live)`;
+        ctx.font = '700 10px "Inter", sans-serif';
+        const pw = Math.min(spot.w - 10, ctx.measureText(tag).width + 16);
+        ctx.fillStyle = isHovered ? 'rgba(15, 23, 42, 0.98)' : 'rgba(9, 13, 24, 0.92)';
+        ctx.beginPath();
+        ctx.roundRect(cx - pw / 2, ly + spot.h - 24, pw, 20, 6);
+        ctx.fill();
+        ctx.strokeStyle = isHovered ? '#ffffff' : spot.color;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.textAlign = 'center';
+        ctx.fillText(tag, cx, ly + spot.h - 10);
+      } else {
+        // Glowing Intersection Competition Beacon between 4 surrounding neighborhoods
+        ctx.fillStyle = isHovered ? '#1e293b' : 'rgba(9, 13, 24, 0.92)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = isHovered ? '#ffffff' : spot.color;
+        ctx.lineWidth = isHovered ? 2.6 : 2;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.font = '14px sans-serif';
+        ctx.fillText(spot.icon, cx, cy + 5);
+
+        // Compact floating pill label
+        ctx.font = '700 9px "Inter", sans-serif';
+        const lbl = spot.id === 'CODE_DUEL' ? 'CODE DUEL' : (spot.id === 'HACKATHON_CLASH' ? 'HACKATHON' : 'CTF ARENA');
+        const lw = ctx.measureText(lbl).width + 10;
+        ctx.fillStyle = 'rgba(9, 13, 24, 0.94)';
+        ctx.beginPath();
+        ctx.roundRect(cx - lw / 2, cy + 16, lw, 14, 4);
+        ctx.fill();
+        ctx.strokeStyle = spot.color;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(lbl, cx, cy + 26);
+      }
+
+      const ahb = this._t(lx, ly, spot.w, spot.h);
+      this.registerHitbox(ahb.x, ahb.y, ahb.w, ahb.h, {
+        kind: 'ARENA_SPOT',
+        id: `arena-${spot.id}`,
+        title: `${spot.icon} ${spot.name}`,
+        subtitle: `${spot.subtitle} • Click to Enter & Compete`,
+        color: spot.color,
+        data: spot
       });
     });
   }
@@ -857,6 +937,76 @@ class IsometricCityEngine {
     ctx.strokeStyle = theme; ctx.lineWidth = 1.4; ctx.stroke();
     ctx.textAlign = 'center'; ctx.fillStyle = '#f8fafc';
     ctx.fillText(title, 0, this.iy(21));
+  }
+
+  // ============================================================================
+  // 5. ARENA VIEW — 1024x576 HD-2D Competition Arena (Code Duel / Hackathon / CTF / Plaza VS)
+  // ============================================================================
+  renderArenaView() {
+    const spot = this.selectedArena;
+    if (!spot) return;
+
+    this.drawSceneBackground(spot.assetKey || 'arena_plaza_vs');
+    const ctx = this.ctx;
+    const color = spot.color || '#f59e0b';
+
+    // Top-left Exit to City button
+    const ex = this.ix(18), ey = this.iy(16);
+    const exitHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === 'exit-arena';
+    ctx.fillStyle = 'rgba(9, 13, 24, 0.94)';
+    ctx.beginPath(); ctx.roundRect(ex, ey, 128, 28, 6); ctx.fill();
+    ctx.strokeStyle = exitHovered ? '#ffffff' : '#fbbf24'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fef08a'; ctx.font = '700 11px "Inter", sans-serif';
+    ctx.fillText('← Back to City', ex + 64, ey + 18);
+
+    const exitHb = this._t(ex, ey, 128, 28);
+    this.registerHitbox(exitHb.x, exitHb.y, exitHb.w, exitHb.h, {
+      kind: 'EXIT_ARENA', id: 'exit-arena',
+      title: '🏙️ Return to City View',
+      subtitle: 'Go back to the 13 neighborhoods & arena spots (ESC)',
+      color: '#fbbf24'
+    });
+
+    // Clickable interactive hotspots aligned over the Arena HUD buttons in the pixel artwork!
+    if (spot.id === 'HACKATHON_CLASH') {
+      // JOIN TEAM (left bottom card button) & WATCH (right bottom card button)
+      this.registerArenaButton(338, 466, 166, 36, 'ARENA_JOIN', '⚡ Join Hackathon Team', 'Pick AI Street or Web Street & submit sprint logic', '#a855f7', spot);
+      this.registerArenaButton(520, 466, 166, 36, 'ARENA_WATCH', '👁️ Watch Live Clash', 'Inspect live team scores & sprint feed', '#38bdf8', spot);
+    } else if (spot.id === 'PLAZA_VS') {
+      // Center VS Ring hotspot
+      this.registerArenaButton(366, 164, 290, 180, 'ARENA_JOIN', '🥊 Enter City Plaza Competitions', 'Join Code Duels, CTF Challenges, or Hackathon Clashes', '#38bdf8', spot);
+    } else {
+      // CODE_DUEL and CTF_DUEL: WATCH (left) + CHEER (right) + Ring (JOIN / SOLVE)
+      this.registerArenaButton(348, 474, 152, 34, 'ARENA_WATCH', '👁️ Watch & Inspect Logic', 'View problem statement & current duelists', '#38bdf8', spot);
+      this.registerArenaButton(522, 474, 152, 34, 'ARENA_CHEER', '📣 Cheer Contestants', 'Boost crowd energy for the active duelists', '#f59e0b', spot);
+      this.registerArenaButton(312, 162, 400, 160, 'ARENA_JOIN', `${spot.icon} Join / Submit Logic Solution`, 'Click the ring to compete, submit logic, or start a new duel', color, spot);
+    }
+
+    // Top-center Arena Title Pill
+    const header = `${spot.icon} ${spot.name} — Click Ring to Compete or Use Side Panel`;
+    ctx.font = '700 11px "Inter", sans-serif';
+    const hw = Math.max(300, ctx.measureText(header).width + 26);
+    ctx.fillStyle = 'rgba(9, 13, 24, 0.92)';
+    ctx.beginPath(); ctx.roundRect(-hw / 2, this.iy(14), hw, 24, 6); ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillStyle = '#f8fafc';
+    ctx.fillText(header, 0, this.iy(30));
+  }
+
+  registerArenaButton(px, py, w, h, kind, title, subtitle, color, spot) {
+    const ctx = this.ctx;
+    const lx = this.ix(px), ly = this.iy(py);
+    const id = `${spot.id}-${kind}`;
+    const isHovered = this.hoveredHitbox && this.hoveredHitbox.payload.id === id;
+    if (isHovered) {
+      ctx.fillStyle = this.hexToRgba(color, 0.16);
+      ctx.beginPath(); ctx.roundRect(lx, ly, w, h, 8); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+    }
+    const hb = this._t(lx, ly, w, h);
+    this.registerHitbox(hb.x, hb.y, hb.w, hb.h, {
+      kind, id, title, subtitle, color, data: spot
+    });
   }
 
   // ============================================================================

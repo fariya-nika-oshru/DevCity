@@ -17,6 +17,10 @@ public class DuelChallenge {
     private int prizePotCoins;
     private String status; // "OPEN", "IN_PROGRESS", "COMPLETED"
     private String winnerId;
+    private int challengerCheers;
+    private int opponentCheers;
+    private String expectedKeywords; // Comma-separated logic validation keywords
+    private String sampleInputOutput;
 
     public DuelChallenge() {}
 
@@ -61,4 +65,12 @@ public class DuelChallenge {
     public void setStatus(String status) { this.status = status; }
     public String getWinnerId() { return winnerId; }
     public void setWinnerId(String winnerId) { this.winnerId = winnerId; }
+    public int getChallengerCheers() { return challengerCheers; }
+    public void setChallengerCheers(int challengerCheers) { this.challengerCheers = challengerCheers; }
+    public int getOpponentCheers() { return opponentCheers; }
+    public void setOpponentCheers(int opponentCheers) { this.opponentCheers = opponentCheers; }
+    public String getExpectedKeywords() { return expectedKeywords; }
+    public void setExpectedKeywords(String expectedKeywords) { this.expectedKeywords = expectedKeywords; }
+    public String getSampleInputOutput() { return sampleInputOutput; }
+    public void setSampleInputOutput(String sampleInputOutput) { this.sampleInputOutput = sampleInputOutput; }
 }

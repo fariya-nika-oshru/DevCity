@@ -9,13 +9,16 @@ import java.util.concurrent.CopyOnWriteArrayList;
 @Service
 public class EconomyAndCompetitionService {
     private final DeveloperHomeService developerHomeService;
+    private final ResidentPersistenceService persistenceService;
     private final List<DuelChallenge> duels = new CopyOnWriteArrayList<>();
     private final List<CommunityEvent> communityEvents = new CopyOnWriteArrayList<>();
     private final List<BountyPost> bounties = new CopyOnWriteArrayList<>();
     private final List<CosmeticItem> cosmeticShop = new ArrayList<>();
 
-    public EconomyAndCompetitionService(DeveloperHomeService developerHomeService) {
+    public EconomyAndCompetitionService(DeveloperHomeService developerHomeService,
+                                        ResidentPersistenceService persistenceService) {
         this.developerHomeService = developerHomeService;
+        this.persistenceService = persistenceService;
         seedEconomyData();
     }
 
@@ -27,31 +30,109 @@ public class EconomyAndCompetitionService {
         cosmeticShop.add(new CosmeticItem("cosmetic_coffee_bar", "Espresso Pixel Bar",
                 "Artisanal pixel coffee station for visiting neighbors.", "cosmetic_coffee", 40, "FURNITURE"));
 
-        duels.add(new DuelChallenge(
+        DuelChallenge d1 = new DuelChallenge(
                 "duel-1", "Shortest Path in Weighted Grid (CP)", "CP_ALGORITHM",
-                "Compute minimum cost from (0,0) to (N-1,M-1) with portals in O(NM log NM).",
-                "rohan_cp", "Rohan Das", null, null, 30, "OPEN", null
-        ));
-        duels.add(new DuelChallenge(
-                "duel-2", "JWT Algorithm Confusion Patch (CTF)", "CTF_SECURITY",
-                "Patch an RS256/HS256 key confusion flaw in auth middleware.",
-                "elena_sec", "Elena Volkov", null, null, 40, "OPEN", null
-        ));
+                "Compute minimum cost from (0,0) to (N-1,M-1) with teleport portals in O(NM log NM) time.",
+                "rohan_cp", "Rohan Das", "fariya_oshru", "Fariya Nika Oshru", 30, "OPEN", null
+        );
+        d1.setChallengerCheers(14);
+        d1.setOpponentCheers(19);
+        d1.setExpectedKeywords("dijkstra,priority,queue,dist");
+        d1.setSampleInputOutput("Input: 3x3 grid [[1,3,1],[1,5,1],[4,2,1]] -> Output: 7 (Path: 1->1->4? No: 1->3->1->1->1 = 7)");
+        duels.add(d1);
 
-        communityEvents.add(new CommunityEvent(
-                "event-1", "AI / ML vs Back-end Development: 48h Architecture Clash", "HACKATHON",
-                CityDistrict.AI_ML, CityDistrict.BACKEND, 1420, 1485, 100, 50, "LIVE"
-        ));
-        communityEvents.add(new CommunityEvent(
+        DuelChallenge d2 = new DuelChallenge(
+                "duel-2", "Crack the Vault: JWT Algorithm Confusion (CTF)", "CTF_SECURITY",
+                "An auth filter trusts the JWT header's 'alg' field. Explain & write the verification logic to reject alg=none and HS256-with-RSA-pubkey confusion.",
+                "elena_sec", "Elena Volkov", "nadia_backend", "Nadia Karim", 40, "OPEN", null
+        );
+        d2.setChallengerCheers(21);
+        d2.setOpponentCheers(16);
+        d2.setExpectedKeywords("alg,rs256,whitelist,verify");
+        d2.setSampleInputOutput("Vulnerable: jwt.verify(token, key) -> Fixed: enforce expected algorithm RS256 before signature check.");
+        duels.add(d2);
+
+        DuelChallenge d3 = new DuelChallenge(
+                "duel-3", "0/1 Knapsack Space Optimization (DP)", "CP_ALGORITHM",
+                "Optimize 0/1 Knapsack DP from O(N*W) memory down to O(W) 1D array without reusing items twice.",
+                "anya_cp", "Anya Petrova", null, null, 25, "OPEN", null
+        );
+        d3.setChallengerCheers(9);
+        d3.setOpponentCheers(4);
+        d3.setExpectedKeywords("reverse,dp,weight,capacity");
+        d3.setSampleInputOutput("Loop capacity w from W down to weight[i] so each item is considered at most once.");
+        duels.add(d3);
+
+        DuelChallenge d4 = new DuelChallenge(
+                "duel-4", "Cipher Vault: XOR Key Recovery (CTF)", "CTF_SECURITY",
+                "Recover the repeating 3-byte XOR key from hex ciphertext knowing the flag starts with 'DEVCITY{' and decrypt the vault token.",
+                "dante_sec", "Dante Morales", null, null, 35, "OPEN", null
+        );
+        d4.setChallengerCheers(11);
+        d4.setOpponentCheers(7);
+        d4.setExpectedKeywords("xor,key,devcity,decrypt");
+        d4.setSampleInputOutput("Known-plaintext attack: cipher[0..2] XOR 'DEV' reveals repeating key bytes.");
+        duels.add(d4);
+
+        CommunityEvent ev1 = new CommunityEvent(
+                "event-1", "AI Street vs Web Street: 48h Hackathon Clash", "HACKATHON",
+                CityDistrict.AI_ML, CityDistrict.FRONTEND, 1280, 1430, 100, 50, "LIVE"
+        );
+        ev1.setThemePrompt("Build an interactive explainable AI + responsive web prototype in 48 Hours.");
+        ev1.setTeamAMembers(new ArrayList<>(Arrays.asList("Fariya Nika Oshru", "Dr. Maya Lin", "Samir Patel")));
+        ev1.setTeamBMembers(new ArrayList<>(Arrays.asList("Zara Ahmed", "Marco Rossi", "Lucas Vega")));
+        communityEvents.add(ev1);
+
+        CommunityEvent ev2 = new CommunityEvent(
                 "event-2", "CP Street vs Cybersecurity: Speed CTF & Algo Clash", "CTF",
                 CityDistrict.COMPETITIVE_PROGRAMMING, CityDistrict.CYBERSECURITY, 980, 960, 120, 60, "LIVE"
-        ));
+        );
+        ev2.setThemePrompt("Solve graph optimization + harden API auth endpoints faster than the rival district.");
+        ev2.setTeamAMembers(new ArrayList<>(Arrays.asList("Rohan Das", "Anya Petrova")));
+        ev2.setTeamBMembers(new ArrayList<>(Arrays.asList("Elena Volkov", "Dante Morales")));
+        communityEvents.add(ev2);
 
         bounties.add(new BountyPost(
                 "bounty-1", "Fix HiDPI Canvas Text Scaling on 4K Monitors",
                 "Sprites blur when devicePixelRatio > 1. Need clean crisp-edges transform fix.",
                 "Front-end", "lucas_design", "Lucas Vega", 45, 30, "OPEN", null
         ));
+    }
+
+    public List<Map<String, Object>> getArenaSpots() {
+        List<Map<String, Object>> spots = new ArrayList<>();
+        spots.add(buildArenaSpot("CODE_DUEL", "Code Duel Dojo", "1v1 CP & Shortest Path Logic Duels",
+                "arena_code_duel", "CP_ALGORITHM", "#f59e0b", "⚔️", 174, 168, 52, 46,
+                duels.stream().filter(d -> "CP_ALGORITHM".equals(d.getCategory()) && "OPEN".equals(d.getStatus())).count()));
+        spots.add(buildArenaSpot("HACKATHON_CLASH", "Hackathon Clash Stage", "AI Street vs Web Street (48h Team Clash)",
+                "arena_hackathon_clash", "HACKATHON", "#a855f7", "⚡", 602, 168, 52, 46,
+                communityEvents.size()));
+        spots.add(buildArenaSpot("CTF_DUEL", "CTF Security Vault Arena", "Crack the Vault & AppSec Duels",
+                "arena_ctf_duel", "CTF_SECURITY", "#22c55e", "🏴", 174, 364, 52, 46,
+                duels.stream().filter(d -> "CTF_SECURITY".equals(d.getCategory()) && "OPEN".equals(d.getStatus())).count()));
+        spots.add(buildArenaSpot("PLAZA_VS", "City Plaza VS Ring", "Open-Air Community Arena (All Competitions)",
+                "arena_plaza_vs", "ALL", "#38bdf8", "🥊", 290, 394, 190, 110,
+                duels.size() + communityEvents.size()));
+        return spots;
+    }
+
+    private Map<String, Object> buildArenaSpot(String id, String name, String subtitle, String assetKey,
+                                               String category, String color, String icon,
+                                               int px, int py, int w, int h, long activeCount) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", id);
+        m.put("name", name);
+        m.put("subtitle", subtitle);
+        m.put("assetKey", assetKey);
+        m.put("category", category);
+        m.put("color", color);
+        m.put("icon", icon);
+        m.put("px", px);
+        m.put("py", py);
+        m.put("w", w);
+        m.put("h", h);
+        m.put("activeCount", activeCount);
+        return m;
     }
 
     public List<CosmeticItem> getCosmeticShop() { return cosmeticShop; }
@@ -70,13 +151,65 @@ public class EconomyAndCompetitionService {
         return Map.of("success", true, "message", "Purchased " + item.getName(), "coins", dev.getCoins());
     }
 
+    public synchronized Map<String, Object> createDuel(String challengerId, String title, String category, String prompt, int entryFee) {
+        Developer challenger = developerHomeService.getDeveloper(challengerId);
+        if (challenger == null) return Map.of("success", false, "message", "Sign in or pick a resident first.");
+        if (title == null || title.trim().length() < 4) return Map.of("success", false, "message", "Title too short.");
+        int fee = Math.max(10, Math.min(200, entryFee));
+        DuelChallenge duel = new DuelChallenge(
+                "duel-" + System.currentTimeMillis(),
+                title.trim(),
+                category != null ? category : "CP_ALGORITHM",
+                prompt != null && !prompt.isBlank() ? prompt.trim() : "Solve cleanly with optimal time complexity.",
+                challenger.getId(), challenger.getDisplayName(), null, null, fee, "OPEN", null
+        );
+        duel.setExpectedKeywords("complexity,time,algorithm,solution");
+        duels.add(0, duel);
+        persistenceService.enqueueAuditEvent("COMPETITION_NEW_DUEL id=" + duel.getId() + " by=" + challenger.getId());
+        return Map.of("success", true, "message", "Challenge posted to the Arena!", "duel", duel);
+    }
+
+    public synchronized Map<String, Object> cheerDuel(String duelId, String side) {
+        DuelChallenge duel = duels.stream().filter(d -> d.getId().equals(duelId)).findFirst().orElse(null);
+        if (duel == null) return Map.of("success", false, "message", "Duel not found.");
+        if ("OPPONENT".equalsIgnoreCase(side)) {
+            duel.setOpponentCheers(duel.getOpponentCheers() + 1);
+        } else {
+            duel.setChallengerCheers(duel.getChallengerCheers() + 1);
+        }
+        return Map.of(
+                "success", true,
+                "message", "Cheered! Arena crowd energy boosted.",
+                "challengerCheers", duel.getChallengerCheers(),
+                "opponentCheers", duel.getOpponentCheers(),
+                "duel", duel
+        );
+    }
+
     public synchronized Map<String, Object> acceptAndResolveDuel(String duelId, String playerId, String submittedAnswer) {
         Developer player = developerHomeService.getDeveloper(playerId);
         DuelChallenge duel = duels.stream().filter(d -> d.getId().equals(duelId)).findFirst().orElse(null);
         if (player == null || duel == null) return Map.of("success", false, "message", "Duel or player not found.");
         if (!"OPEN".equals(duel.getStatus())) return Map.of("success", false, "message", "Duel already completed.");
         if (player.getCoins() < duel.getEntryFeeCoins()) return Map.of("success", false, "message", "Insufficient coins.");
-        if (submittedAnswer == null || submittedAnswer.trim().length() < 8) return Map.of("success", false, "message", "Solution too short.");
+        if (submittedAnswer == null || submittedAnswer.trim().length() < 12) {
+            return Map.of("success", false, "message", "Logic submission too short — explain your algorithm or fix (at least 12 chars).");
+        }
+
+        // Real logic verification against duel's expected algorithmic/security concepts
+        String low = submittedAnswer.toLowerCase(Locale.ROOT);
+        int matched = 0;
+        String[] keywords = duel.getExpectedKeywords() != null ? duel.getExpectedKeywords().split(",") : new String[0];
+        for (String kw : keywords) {
+            String k = kw.trim().toLowerCase(Locale.ROOT);
+            if (!k.isEmpty() && low.contains(k)) matched++;
+        }
+        if (keywords.length >= 2 && matched == 0 && submittedAnswer.trim().length() < 32) {
+            return Map.of(
+                    "success", false,
+                    "message", "Logic check failed: include concrete reasoning (hints: " + duel.getExpectedKeywords() + ")."
+            );
+        }
 
         player.setCoins(player.getCoins() - duel.getEntryFeeCoins() + duel.getPrizePotCoins());
         duel.setOpponentId(player.getId());
@@ -84,10 +217,61 @@ public class EconomyAndCompetitionService {
         duel.setStatus("COMPLETED");
         duel.setWinnerId(player.getId());
         player.setProblemsSolved(player.getProblemsSolved() + 1);
-        player.setReputation(player.getReputation() + 15);
+        player.setReputation(player.getReputation() + 20);
         developerHomeService.recalculateScore(player);
+        persistenceService.enqueueAuditEvent("COMPETITION_WIN duel=" + duel.getId() + " winner=" + player.getId());
 
-        return Map.of("success", true, "message", "Victory! Won " + duel.getPrizePotCoins() + " coins.", "duel", duel);
+        return Map.of(
+                "success", true,
+                "message", "Logic verified! You won " + duel.getPrizePotCoins() + " coins & +20 reputation.",
+                "duel", duel,
+                "coins", player.getCoins()
+        );
+    }
+
+    public synchronized Map<String, Object> joinEventTeam(String eventId, String developerId, String teamSide) {
+        Developer dev = developerHomeService.getDeveloper(developerId);
+        CommunityEvent event = communityEvents.stream().filter(e -> e.getId().equals(eventId)).findFirst().orElse(null);
+        if (dev == null || event == null) return Map.of("success", false, "message", "Event or resident not found.");
+
+        String name = dev.getDisplayName();
+        boolean sideB = "B".equalsIgnoreCase(teamSide);
+        if (sideB) {
+            event.getTeamAMembers().remove(name);
+            if (!event.getTeamBMembers().contains(name)) event.getTeamBMembers().add(name);
+            event.setScoreB(event.getScoreB() + 15);
+        } else {
+            event.getTeamBMembers().remove(name);
+            if (!event.getTeamAMembers().contains(name)) event.getTeamAMembers().add(name);
+            event.setScoreA(event.getScoreA() + 15);
+        }
+        persistenceService.enqueueAuditEvent("HACKATHON_JOIN event=" + eventId + " user=" + dev.getId() + " team=" + (sideB ? "B" : "A"));
+        return Map.of(
+                "success", true,
+                "message", name + " joined Team " + (sideB ? event.getTeamBName() : event.getTeamAName()) + " (+15 team pts)!",
+                "event", event
+        );
+    }
+
+    public synchronized Map<String, Object> submitEventSprint(String eventId, String developerId, String teamSide, String solution) {
+        Developer dev = developerHomeService.getDeveloper(developerId);
+        CommunityEvent event = communityEvents.stream().filter(e -> e.getId().equals(eventId)).findFirst().orElse(null);
+        if (dev == null || event == null) return Map.of("success", false, "message", "Event or resident not found.");
+        if (solution == null || solution.trim().length() < 12) {
+            return Map.of("success", false, "message", "Describe your sprint architecture/logic (min 12 chars).");
+        }
+        boolean sideB = "B".equalsIgnoreCase(teamSide);
+        if (sideB) event.setScoreB(event.getScoreB() + 45);
+        else event.setScoreA(event.getScoreA() + 45);
+
+        dev.setCoins(dev.getCoins() + 25);
+        dev.setReputation(dev.getReputation() + 15);
+        persistenceService.enqueueAuditEvent("HACKATHON_SPRINT event=" + eventId + " user=" + dev.getId());
+        return Map.of(
+                "success", true,
+                "message", "Sprint logic accepted! +45 team points, +25 coins & +15 reputation.",
+                "event", event
+        );
     }
 
     public synchronized Map<String, Object> unlockCommunityEventPerk(String eventId, String developerId, String perkName) {

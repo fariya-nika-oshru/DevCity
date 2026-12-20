@@ -10,7 +10,9 @@ import com.devcity.domain.factory.WorldEntityFactory;
 import com.devcity.domain.model.*;
 import com.devcity.domain.strategy.DeveloperScoringContext;
 import com.devcity.service.DeveloperHomeService;
+import com.devcity.service.EconomyAndCompetitionService;
 import com.devcity.service.ProfileOnboardingService;
+import com.devcity.service.ResidentPersistenceService;
 import com.devcity.service.WorldStateService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -162,5 +164,40 @@ public class DevCityAoopPatternsTest {
         assertNotNull(result.developer);
         assertEquals(CityDistrict.AI_ML, result.recommendedDistrict);
         assertTrue(result.roomsCreated >= 3, "CV projects across AI/ML, Web, Hardware must auto-create >= 3 distinct rooms");
+    }
+
+    @Test
+    @DisplayName("Competition Spots, Logic Duel Verification, Cheering & Hackathon Team Joining")
+    void testCompetitionArenasAndLogicVerification() {
+        DeveloperHomeService homeService = new DeveloperHomeService();
+        ResidentPersistenceService persistence = new ResidentPersistenceService();
+        EconomyAndCompetitionService arenaService = new EconomyAndCompetitionService(homeService, persistence);
+
+        // 4 arena spots placed between neighborhoods
+        assertEquals(4, arenaService.getArenaSpots().size());
+
+        // Cheer boosts crowd counter
+        Map<String, Object> cheerRes = arenaService.cheerDuel("duel-1", "CHALLENGER");
+        assertTrue((Boolean) cheerRes.get("success"));
+
+        // Invalid short logic fails verification
+        Map<String, Object> badSolve = arenaService.acceptAndResolveDuel("duel-1", "maya_ai", "idk");
+        assertFalse((Boolean) badSolve.get("success"));
+
+        // Valid Dijkstra / priority queue logic wins the duel pot
+        int beforeCoins = homeService.getDeveloper("maya_ai").getCoins();
+        Map<String, Object> goodSolve = arenaService.acceptAndResolveDuel(
+                "duel-1",
+                "maya_ai",
+                "Use Dijkstra shortest path with a min-heap priority queue tracking dist[r][c] and portal edges."
+        );
+        assertTrue((Boolean) goodSolve.get("success"));
+        assertTrue(homeService.getDeveloper("maya_ai").getCoins() > beforeCoins);
+
+        // Join Hackathon Team A & submit sprint
+        Map<String, Object> joinRes = arenaService.joinEventTeam("event-1", "maya_ai", "A");
+        assertTrue((Boolean) joinRes.get("success"));
+        Map<String, Object> sprintRes = arenaService.submitEventSprint("event-1", "maya_ai", "A", "Built explainable RAG risk dashboard in Next.js");
+        assertTrue((Boolean) sprintRes.get("success"));
     }
 }

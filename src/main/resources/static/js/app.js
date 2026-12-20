@@ -8,6 +8,7 @@
 let engine = null;
 let allNeighborhoods = [];
 let allDevelopers = [];
+let communityHub = { arenas: [], duels: [], events: [], bounties: [] };
 let currentUser = null;
 
 const ROOM_OPTIONS = [
@@ -39,16 +40,22 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 async function refreshCityData() {
   try {
-    const [nRes, dRes] = await Promise.all([
+    const [nRes, dRes, hRes] = await Promise.all([
       fetch('/api/neighborhoods'),
-      fetch('/api/developers')
+      fetch('/api/developers'),
+      fetch('/api/community/hub')
     ]);
     allNeighborhoods = await nRes.json();
     allDevelopers = await dRes.json();
+    communityHub = await hRes.json();
     engine.neighborhoods = allNeighborhoods;
+    engine.arenaSpots = communityHub.arenas || [];
 
     if (engine.selectedNeighborhood) {
       engine.selectedNeighborhood = allNeighborhoods.find(n => n.id === engine.selectedNeighborhood.id) || engine.selectedNeighborhood;
+    }
+    if (engine.selectedArena) {
+      engine.selectedArena = (communityHub.arenas || []).find(a => a.id === engine.selectedArena.id) || engine.selectedArena;
     }
     if (currentUser) {
       currentUser = allDevelopers.find(d => d.id === currentUser.id) || currentUser;
@@ -142,6 +149,14 @@ window.onCanvasObjectClick = function(payload) {
 
   if (payload.kind === 'NEIGHBORHOOD') {
     enterNeighborhoodView(payload.id);
+  } else if (payload.kind === 'ARENA_SPOT') {
+    enterArenaView(payload.data);
+  } else if (payload.kind === 'EXIT_ARENA') {
+    goToCityView();
+  } else if (payload.kind === 'ARENA_WATCH' || payload.kind === 'ARENA_JOIN') {
+    openArenaPrimaryCompetition(payload.data);
+  } else if (payload.kind === 'ARENA_CHEER') {
+    cheerArenaFromCanvas(payload.data);
   } else if (payload.kind === 'APARTMENT') {
     enterApartmentView(payload.id);
   } else if (payload.kind === 'ROOM') {
@@ -170,8 +185,29 @@ window.goToCityView = function() {
   engine.selectedApartment = null;
   engine.selectedResident = null;
   engine.selectedRoom = null;
+  engine.selectedArena = null;
   engine.resetCamera();
   renderCityInspector();
+  updateBreadcrumbs();
+};
+
+window.enterArenaView = async function(spotOrId) {
+  await refreshCityData();
+  const spot = typeof spotOrId === 'string'
+    ? (communityHub.arenas || []).find(a => a.id === spotOrId)
+    : spotOrId;
+  if (!spot) return;
+
+  engine.selectedArena = spot;
+  engine.selectedNeighborhood = null;
+  engine.selectedApartment = null;
+  engine.selectedResident = null;
+  engine.selectedRoom = null;
+  engine.viewMode = 'ARENA_VIEW';
+  engine.resetCamera();
+  window.soundEngine.playChime();
+
+  renderArenaInspector(spot);
   updateBreadcrumbs();
 };
 
@@ -236,7 +272,7 @@ window.navigateBack = function() {
     engine.viewMode = 'NEIGHBORHOOD_VIEW';
     engine.resetCamera();
     renderNeighborhoodInspector(engine.selectedNeighborhood);
-  } else if (engine.viewMode === 'NEIGHBORHOOD_VIEW') {
+  } else if (engine.viewMode === 'NEIGHBORHOOD_VIEW' || engine.viewMode === 'ARENA_VIEW') {
     goToCityView();
   }
   updateBreadcrumbs();
@@ -249,9 +285,13 @@ function updateBreadcrumbs() {
 
   const parts = [];
   if (engine.viewMode === 'CITY_VIEW') {
-    parts.push(`<span class="crumb-current">🏙️ City View (13 Neighborhoods)</span>`);
+    parts.push(`<span class="crumb-current">🏙️ City View (13 Neighborhoods & 4 Arenas)</span>`);
   } else {
     parts.push(`<button class="crumb-btn" onclick="goToCityView()">🏙️ City</button>`);
+  }
+
+  if (engine.viewMode === 'ARENA_VIEW' && engine.selectedArena) {
+    parts.push(`<span>›</span><span class="crumb-current">${engine.selectedArena.icon} ${escapeHtml(engine.selectedArena.name)}</span>`);
   }
 
   if (engine.selectedNeighborhood) {
@@ -290,6 +330,17 @@ function renderCityInspector() {
   const featuredDevs = featuredIds.map(id => allDevelopers.find(d => d.id === id)).filter(Boolean);
 
   body.innerHTML = `
+    <div class="card" style="border-color:#f59e0b;background:rgba(30,41,59,0.8);">
+      <div style="font-size:12px;font-weight:700;color:#fde68a;margin-bottom:6px;">⚔️ City Competition Arenas (Click Spots Between Districts)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        ${(communityHub.arenas || []).map(a => `
+          <button class="hud-btn" style="padding:6px 8px;font-size:11px;border-color:${a.color};justify-content:flex-start;" onclick="enterArenaView('${a.id}')">
+            ${a.icon} ${escapeHtml(a.name)}
+          </button>
+        `).join('')}
+      </div>
+    </div>
+
     <div class="card" style="border-color:#fbbf24;background:rgba(30,41,59,0.75);">
       <div style="font-size:12px;font-weight:700;color:#fde68a;margin-bottom:6px;">⭐ Featured Resident Apartments (2 to 7 Rooms)</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -1348,6 +1399,297 @@ async function reloadCurrentRoomAfterEdit() {
 
 window.openDetailModal = () => document.getElementById('modal-detail').classList.add('active');
 window.closeDetailModal = () => document.getElementById('modal-detail').classList.remove('active');
+
+// ==========================================
+// COMPETITION ARENAS & LOGIC-BUILDING MODALS
+// ==========================================
+function getActivePlayerId() {
+  return currentUser ? currentUser.id : 'fariya_oshru';
+}
+
+function renderArenaInspector(spot) {
+  document.getElementById('inspector-title').textContent = `${spot.icon} ${spot.name}`;
+  const duels = (communityHub.duels || []).filter(d => spot.category === 'ALL' || d.category === spot.category);
+  const events = (communityHub.events || []).filter(e => spot.category === 'ALL' || spot.category === 'HACKATHON');
+  document.getElementById('inspector-badge').textContent = `${duels.length + events.length} Active`;
+
+  const body = document.getElementById('inspector-body');
+  const createBtnHtml = spot.category !== 'HACKATHON' ? `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+      <span style="font-size:11px;color:#94a3b8;">Compete as <strong style="color:#fde68a;">${escapeHtml(currentUser ? currentUser.displayName : 'Fariya Nika Oshru')}</strong></span>
+      <button class="hud-btn gold" style="padding:5px 9px;font-size:11px;" onclick="openCreateDuelModal('${spot.category === 'ALL' ? 'CP_ALGORITHM' : spot.category}')">⚔️ + Host New Duel</button>
+    </div>
+  ` : '';
+
+  const duelsHtml = duels.map(d => `
+    <div class="card" style="border-left:4px solid ${d.category === 'CTF_SECURITY' ? '#22c55e' : '#f59e0b'};">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <strong style="font-size:13px;color:#f8fafc;">${escapeHtml(d.title)}</strong>
+        <span class="pill" style="margin:0;color:${d.status === 'OPEN' ? '#4ade80' : '#94a3b8'};">${escapeHtml(d.status)}</span>
+      </div>
+      <div style="font-size:11px;color:#cbd5e1;margin:5px 0;">${escapeHtml(d.prompt)}</div>
+      <div style="font-size:11px;color:#fde68a;margin-bottom:8px;">
+        🥊 ${escapeHtml(d.challengerName)} (${d.challengerCheers}📣) vs ${escapeHtml(d.opponentName || 'Open Challenger Slot')} (${d.opponentCheers}📣) • 🏆 Pot: ${d.prizePotCoins} coins
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="hud-btn primary" style="padding:5px 9px;font-size:11px;" onclick="openDuelSolverModal('${d.id}')">
+          ${d.status === 'OPEN' ? '🧠 Join & Solve Logic' : '👁️ View Result'}
+        </button>
+        <button class="hud-btn" style="padding:5px 8px;font-size:11px;" onclick="cheerDuelSide('${d.id}', 'CHALLENGER')">📣 Cheer Left</button>
+        <button class="hud-btn" style="padding:5px 8px;font-size:11px;" onclick="cheerDuelSide('${d.id}', 'OPPONENT')">📣 Cheer Right</button>
+      </div>
+    </div>
+  `).join('');
+
+  const eventsHtml = events.map(ev => {
+    const total = Math.max(1, ev.scoreA + ev.scoreB);
+    const pctA = Math.round((ev.scoreA / total) * 100);
+    return `
+      <div class="card" style="border-left:4px solid #a855f7;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:13px;color:#f8fafc;">⚡ ${escapeHtml(ev.title)}</strong>
+          <span class="pill" style="margin:0;color:#4ade80;">${escapeHtml(ev.status)}</span>
+        </div>
+        <div style="font-size:11px;color:#cbd5e1;margin:5px 0;">${escapeHtml(ev.themePrompt || '48h District Build Clash')}</div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px;">
+          <span style="color:#c084fc;">${escapeHtml(ev.teamAName)}: <strong>${ev.scoreA}</strong> pts</span>
+          <span style="color:#38bdf8;">${escapeHtml(ev.teamBName)}: <strong>${ev.scoreB}</strong> pts</span>
+        </div>
+        <div style="height:8px;background:#020617;border-radius:4px;overflow:hidden;margin-bottom:8px;border:1px solid #334155;">
+          <div style="width:${pctA}%;height:100%;background:linear-gradient(90deg,#a855f7,#38bdf8);"></div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="hud-btn primary" style="padding:5px 9px;font-size:11px;" onclick="openHackathonModal('${ev.id}')">⚡ Join Team / Submit Sprint</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  body.innerHTML = createBtnHtml + duelsHtml + eventsHtml;
+}
+
+window.openArenaPrimaryCompetition = function(spot) {
+  if (!spot) return;
+  if (spot.id === 'HACKATHON_CLASH') {
+    const ev = (communityHub.events || [])[0];
+    if (ev) openHackathonModal(ev.id);
+    return;
+  }
+  const matching = (communityHub.duels || []).filter(d => spot.category === 'ALL' || d.category === spot.category);
+  const openDuel = matching.find(d => d.status === 'OPEN') || matching[0];
+  if (openDuel) openDuelSolverModal(openDuel.id);
+  else openCreateDuelModal(spot.category === 'ALL' ? 'CP_ALGORITHM' : spot.category);
+};
+
+window.cheerArenaFromCanvas = async function(spot) {
+  const matching = (communityHub.duels || []).filter(d => spot.category === 'ALL' || d.category === spot.category);
+  if (matching.length > 0) {
+    await cheerDuelSide(matching[0].id, 'CHALLENGER');
+  }
+};
+
+window.cheerDuelSide = async function(duelId, side) {
+  const res = await fetch(`/api/community/duels/${duelId}/cheer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ side })
+  });
+  const data = await res.json();
+  if (data.success) {
+    window.soundEngine.playChime();
+    showToast(`Cheered! Scoreboard cheers: ${data.challengerCheers} vs ${data.opponentCheers}`);
+    await refreshCityData();
+    if (engine.selectedArena) renderArenaInspector(engine.selectedArena);
+  }
+};
+
+window.openDuelSolverModal = function(duelId) {
+  const d = (communityHub.duels || []).find(x => x.id === duelId);
+  if (!d) return;
+  const player = allDevelopers.find(x => x.id === getActivePlayerId());
+
+  document.getElementById('modal-title').textContent = `⚔️ Logic Duel — ${d.title}`;
+  document.getElementById('modal-body').innerHTML = `
+    <div class="proj-section-card sec-about">
+      <div class="proj-section-heading">
+        <span>${escapeHtml(d.category)} • Entry: ${d.entryFeeCoins} Coins • Winner Pot: ${d.prizePotCoins} Coins</span>
+        <span class="pill" style="margin:0;color:${d.status === 'OPEN' ? '#4ade80' : '#94a3b8'};">${escapeHtml(d.status)}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;background:#070d1b;padding:10px 14px;border-radius:8px;border:1px solid #334155;">
+        <div><strong>${escapeHtml(d.challengerName)}</strong><div style="font-size:11px;color:#fbbf24;">📣 ${d.challengerCheers} Cheers</div></div>
+        <div style="font-size:18px;font-weight:700;color:#f43f5e;">VS</div>
+        <div style="text-align:right;"><strong>${escapeHtml(d.opponentName || (player ? player.displayName : 'Open Slot'))}</strong><div style="font-size:11px;color:#38bdf8;">📣 ${d.opponentCheers} Cheers</div></div>
+      </div>
+      <div class="proj-subblock">
+        <div class="proj-subblock-label">Challenge Problem Statement</div>
+        <div style="font-size:13px;color:#f8fafc;">${escapeHtml(d.prompt)}</div>
+      </div>
+      ${d.sampleInputOutput ? `
+        <div class="proj-subblock">
+          <div class="proj-subblock-label">Sample / Reference Specification</div>
+          <div style="font-size:12px;color:#7dd3fc;font-family:var(--font-code);">${escapeHtml(d.sampleInputOutput)}</div>
+        </div>
+      ` : ''}
+    </div>
+
+    ${d.status === 'OPEN' ? `
+      <div class="proj-section-card sec-links">
+        <div class="proj-section-heading">🧠 Compete as ${escapeHtml(player ? player.displayName : 'Resident')}</div>
+        <label class="proj-subblock-label">Your Algorithmic / Security Logic & Pseudocode</label>
+        <textarea class="dev-textarea" id="duel-logic-input" rows="4" placeholder="Write your step-by-step algorithm, time complexity, or security fix..."></textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span style="font-size:11px;color:#94a3b8;">💡 Automated judge checks core algorithmic & security logic.</span>
+          <button class="hud-btn green" onclick="submitDuelLogic('${d.id}')">🚀 Submit Logic & Claim Pot</button>
+        </div>
+      </div>
+    ` : `
+      <div class="proj-section-card sec-links">
+        <div class="proj-section-heading">🏆 Match Completed</div>
+        <div style="font-size:13px;color:#4ade80;">Winner: <strong>${escapeHtml(d.opponentName || d.winnerId)}</strong> earned ${d.prizePotCoins} coins!</div>
+      </div>
+    `}
+  `;
+  openDetailModal();
+};
+
+window.submitDuelLogic = async function(duelId) {
+  const solution = document.getElementById('duel-logic-input').value;
+  const res = await fetch(`/api/community/duels/${duelId}/solve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ playerId: getActivePlayerId(), solution })
+  });
+  const data = await res.json();
+  if (data.success) {
+    window.soundEngine.playChime();
+    showToast(data.message);
+    await refreshCityData();
+    closeDetailModal();
+    if (engine.selectedArena) renderArenaInspector(engine.selectedArena);
+  } else {
+    showToast(data.message || 'Logic submission rejected');
+  }
+};
+
+window.openCreateDuelModal = function(defaultCat = 'CP_ALGORITHM') {
+  document.getElementById('modal-title').textContent = '⚔️ Host a New Logic Duel';
+  document.getElementById('modal-body').innerHTML = `
+    <div class="proj-section-card sec-about">
+      <label class="proj-subblock-label">Duel Title</label>
+      <input class="dev-input" id="new-duel-title" placeholder="e.g. Dynamic Programming Grid Paths">
+      <label class="proj-subblock-label">Category</label>
+      <select class="dev-select" id="new-duel-cat">
+        <option value="CP_ALGORITHM" ${defaultCat === 'CP_ALGORITHM' ? 'selected' : ''}>CP Algorithm Duel</option>
+        <option value="CTF_SECURITY" ${defaultCat === 'CTF_SECURITY' ? 'selected' : ''}>CTF Security Duel</option>
+        <option value="SYSTEM_DESIGN">System Design Duel</option>
+      </select>
+      <label class="proj-subblock-label">Problem Prompt & Constraints</label>
+      <textarea class="dev-textarea" id="new-duel-prompt" rows="3" placeholder="Describe input/output and complexity target..."></textarea>
+      <label class="proj-subblock-label">Entry Stake (Coins)</label>
+      <input class="dev-input" id="new-duel-fee" type="number" value="25" min="10" max="200">
+      <button class="hud-btn gold" onclick="submitNewDuel()">⚔️ Launch Duel in Arena</button>
+    </div>
+  `;
+  openDetailModal();
+};
+
+window.submitNewDuel = async function() {
+  const res = await fetch('/api/community/duels', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      challengerId: getActivePlayerId(),
+      title: document.getElementById('new-duel-title').value,
+      category: document.getElementById('new-duel-cat').value,
+      prompt: document.getElementById('new-duel-prompt').value,
+      entryFeeCoins: Number(document.getElementById('new-duel-fee').value || 25)
+    })
+  });
+  const data = await res.json();
+  if (data.success) {
+    showToast(data.message);
+    await refreshCityData();
+    closeDetailModal();
+    if (engine.selectedArena) renderArenaInspector(engine.selectedArena);
+  } else {
+    showToast(data.message || 'Could not create duel');
+  }
+};
+
+window.openHackathonModal = function(eventId) {
+  const ev = (communityHub.events || []).find(x => x.id === eventId);
+  if (!ev) return;
+
+  document.getElementById('modal-title').textContent = `⚡ ${ev.title}`;
+  document.getElementById('modal-body').innerHTML = `
+    <div class="proj-section-card sec-about">
+      <div class="proj-section-heading">48h Team Clash • Theme: ${escapeHtml(ev.themePrompt || 'Build & Ship')}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px;">
+        <div class="card" style="border-color:#a855f7;">
+          <strong style="color:#c084fc;">Team A: ${escapeHtml(ev.teamAName)}</strong>
+          <div style="font-size:20px;font-weight:700;margin:4px 0;">${ev.scoreA} pts</div>
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:8px;">Members: ${escapeHtml((ev.teamAMembers || []).join(', '))}</div>
+          <button class="hud-btn primary" onclick="joinHackathonTeam('${ev.id}', 'A')">⚡ Join Team A</button>
+        </div>
+        <div class="card" style="border-color:#38bdf8;">
+          <strong style="color:#38bdf8;">Team B: ${escapeHtml(ev.teamBName)}</strong>
+          <div style="font-size:20px;font-weight:700;margin:4px 0;">${ev.scoreB} pts</div>
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:8px;">Members: ${escapeHtml((ev.teamBMembers || []).join(', '))}</div>
+          <button class="hud-btn primary" onclick="joinHackathonTeam('${ev.id}', 'B')">⚡ Join Team B</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="proj-section-card sec-links">
+      <div class="proj-section-heading">🚀 Submit Team Sprint Logic (+45 Team Pts & +25 Coins)</div>
+      <label class="proj-subblock-label">Which Team Are You Submitting For?</label>
+      <select class="dev-select" id="hack-team-side">
+        <option value="A">Team A — ${escapeHtml(ev.teamAName)}</option>
+        <option value="B">Team B — ${escapeHtml(ev.teamBName)}</option>
+      </select>
+      <label class="proj-subblock-label">Feature / Architecture Sprint Summary</label>
+      <textarea class="dev-textarea" id="hack-sprint-text" rows="3" placeholder="Describe the module, API, or prototype logic your team shipped..."></textarea>
+      <button class="hud-btn green" onclick="submitHackathonSprint('${ev.id}')">🏆 Submit Team Sprint</button>
+    </div>
+  `;
+  openDetailModal();
+};
+
+window.joinHackathonTeam = async function(eventId, teamSide) {
+  const res = await fetch(`/api/community/events/${eventId}/join`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ developerId: getActivePlayerId(), teamSide })
+  });
+  const data = await res.json();
+  if (data.success) {
+    window.soundEngine.playChime();
+    showToast(data.message);
+    await refreshCityData();
+    if (engine.selectedArena) renderArenaInspector(engine.selectedArena);
+    openHackathonModal(eventId);
+  }
+};
+
+window.submitHackathonSprint = async function(eventId) {
+  const teamSide = document.getElementById('hack-team-side').value;
+  const solution = document.getElementById('hack-sprint-text').value;
+  const res = await fetch(`/api/community/events/${eventId}/sprint`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ developerId: getActivePlayerId(), teamSide, solution })
+  });
+  const data = await res.json();
+  if (data.success) {
+    window.soundEngine.playChime();
+    showToast(data.message);
+    await refreshCityData();
+    closeDetailModal();
+    if (engine.selectedArena) renderArenaInspector(engine.selectedArena);
+  } else {
+    showToast(data.message || 'Sprint submission too short');
+  }
+};
 
 window.showToast = function(msg) {
   const c = document.getElementById('toast-container');

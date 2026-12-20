@@ -22,11 +22,48 @@ public class CommunityArenaController {
     @GetMapping("/hub")
     public ResponseEntity<Map<String, Object>> getCommunityHub() {
         return ResponseEntity.ok(Map.of(
+                "arenas", economyService.getArenaSpots(),
                 "cosmetics", economyService.getCosmeticShop(),
                 "duels", economyService.getDuels(),
                 "events", economyService.getCommunityEvents(),
                 "bounties", economyService.getBounties(),
                 "helpRequests", mentorService.getAllRequests()
+        ));
+    }
+
+    @PostMapping("/duels")
+    public ResponseEntity<Map<String, Object>> createDuel(@RequestBody Map<String, Object> req) {
+        return ResponseEntity.ok(economyService.createDuel(
+                (String) req.getOrDefault("challengerId", "fariya_oshru"),
+                (String) req.getOrDefault("title", "Algorithm Logic Duel"),
+                (String) req.getOrDefault("category", "CP_ALGORITHM"),
+                (String) req.getOrDefault("prompt", ""),
+                ((Number) req.getOrDefault("entryFeeCoins", 25)).intValue()
+        ));
+    }
+
+    @PostMapping("/duels/{duelId}/cheer")
+    public ResponseEntity<Map<String, Object>> cheerDuel(@PathVariable String duelId, @RequestBody(required = false) Map<String, String> req) {
+        String side = req != null ? req.getOrDefault("side", "CHALLENGER") : "CHALLENGER";
+        return ResponseEntity.ok(economyService.cheerDuel(duelId, side));
+    }
+
+    @PostMapping("/events/{eventId}/join")
+    public ResponseEntity<Map<String, Object>> joinEventTeam(@PathVariable String eventId, @RequestBody Map<String, String> req) {
+        return ResponseEntity.ok(economyService.joinEventTeam(
+                eventId,
+                req.getOrDefault("developerId", "fariya_oshru"),
+                req.getOrDefault("teamSide", "A")
+        ));
+    }
+
+    @PostMapping("/events/{eventId}/sprint")
+    public ResponseEntity<Map<String, Object>> submitEventSprint(@PathVariable String eventId, @RequestBody Map<String, String> req) {
+        return ResponseEntity.ok(economyService.submitEventSprint(
+                eventId,
+                req.getOrDefault("developerId", "fariya_oshru"),
+                req.getOrDefault("teamSide", "A"),
+                req.getOrDefault("solution", "")
         ));
     }
 
